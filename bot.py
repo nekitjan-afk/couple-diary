@@ -45,6 +45,48 @@ TMDB_GENRES_RU = {
     37: "вестерн",
 }
 
+VIBE_BY_GENRE = {
+    "фантастика": "Масштаб",
+    "боевик": "Драйв",
+    "приключения": "Дорога",
+    "мультфильм": "Уют",
+    "комедия": "Лёгкость",
+    "криминал": "Нуар",
+    "документальный": "Факты",
+    "драма": "Глубина",
+    "семейный": "Вместе",
+    "фэнтези": "Сказка",
+    "история": "Эпоха",
+    "ужасы": "Жуть",
+    "музыка": "Ритм",
+    "детектив": "Загадка",
+    "мелодрама": "Тепло",
+    "триллер": "Напряжение",
+    "военный": "Эпос",
+    "вестерн": "Прерия",
+    "телевизионный фильм": "Вечер",
+}
+
+
+def runtime_label(minutes):
+    try:
+        minutes = int(minutes)
+    except (TypeError, ValueError):
+        return ""
+    if minutes <= 0:
+        return ""
+    hours, mins = divmod(minutes, 60)
+    if hours and mins:
+        return f"{hours} ч {mins} мин"
+    if hours:
+        return f"{hours} ч"
+    return f"{mins} мин"
+
+
+def vibe_for(genre):
+    first = (genre or "").split(",")[0].strip().lower()
+    return VIBE_BY_GENRE.get(first, "")
+
 WIKI_USER_AGENT = "CoupleDiary/1.0 (Telegram mini app movie suggestions)"
 WIKI_LETTERS = "АБВГДЕЖЗИКЛМНОПРСТУФХЦЧШЭЮ"
 
@@ -67,13 +109,57 @@ def _movie_from_tmdb(movie):
         poster = "https://image.tmdb.org/t/p/w500" + movie["poster_path"]
     movie_id = movie.get("id")
     rating = movie.get("vote_average")
+    genre = ", ".join(genres[:2]) if genres else "Фильм"
     return {
         "title": movie.get("title") or movie.get("original_title") or "Без названия",
         "year": (movie.get("release_date") or "")[:4],
         "rating": round(float(rating), 1) if rating else None,
-        "desc": (movie.get("overview") or "")[:280],
+        "runtime": None,
+        "runtime_label": "",
+        "desc": (movie.get("overview") or "")[:360],
         "poster": poster,
-        "genre": ", ".join(genres[:2]) if genres else "Фильм",
+        "genre": genre,
+        "vibe": vibe_for(genre),
+        "type": "Фильм",
+        "source": "tmdb",
+        "link": f"https://www.themoviedb.org/movie/{movie_id}" if movie_id else "",
+    }
+
+
+async def _tmdb_movie_by_id(session, movie_id):
+    key = tmdb_api_key()
+    if not key or not movie_id:
+        return None
+    timeout = aiohttp.ClientTimeout(total=10)
+    try:
+        async with session.get(
+            f"https://api.themoviedb.org/3/movie/{movie_id}",
+            params={"api_key": key, "language": "ru-RU"},
+            timeout=timeout,
+        ) as resp:
+            if resp.status != 200:
+                return None
+            movie = await resp.json()
+    except Exception as e:
+        print(f"TMDB details failed: {_redact(e)}")
+        return None
+    names = [item.get("name") for item in (movie.get("genres") or []) if item.get("name")]
+    genre = ", ".join(names[:2]) if names else "Фильм"
+    poster = None
+    if movie.get("poster_path"):
+        poster = "https://image.tmdb.org/t/p/w500" + movie["poster_path"]
+    rating = movie.get("vote_average")
+    movie_id = movie.get("id")
+    return {
+        "title": movie.get("title") or movie.get("original_title") or "",
+        "year": (movie.get("release_date") or "")[:4],
+        "rating": round(float(rating), 1) if rating else None,
+        "runtime": movie.get("runtime") or None,
+        "runtime_label": runtime_label(movie.get("runtime")),
+        "desc": (movie.get("overview") or "")[:360],
+        "poster": poster,
+        "genre": genre,
+        "vibe": vibe_for(genre),
         "type": "Фильм",
         "source": "tmdb",
         "link": f"https://www.themoviedb.org/movie/{movie_id}" if movie_id else "",
@@ -113,7 +199,14 @@ async def _discover_tmdb_movie(session):
             if not item.get("adult") and (item.get("title") or item.get("original_title"))
         ]
         if results:
-            return _movie_from_tmdb(random.choice(results))
+            chosen = random.choice(results)
+            movie = _movie_from_tmdb(chosen)
+            details = await _tmdb_movie_by_id(session, chosen.get("id"))
+            if details:
+                for key, value in details.items():
+                    if value not in (None, "", []):
+                        movie[key] = value
+            return movie
     return None
 
 
@@ -193,6 +286,9 @@ async def _discover_wikipedia_movie(session):
             "desc": (extract or short)[:280],
             "poster": ((summary.get("thumbnail") or {}).get("source")) or None,
             "genre": "Фильм",
+            "vibe": "Вечер",
+            "runtime": None,
+            "runtime_label": "",
             "type": "Фильм",
             "source": "wikipedia",
             "link": link,
@@ -333,6 +429,36 @@ async def api_random_movie(request):
         print(f"Random movie error: {_redact(e)}")
         return web.json_response({"error": "Не удалось получить фильм"}, status=502)
 
+def _tmdb_id_from_link(link):
+    match = re.search(r"/movie/(\d+)", link or "")
+    return match.group(1) if match else ""
+
+
+async def api_movie_info(request):
+    link = request.query.get("link", "")
+    title = request.query.get("title", "")
+    movie_id = _tmdb_id_from_link(link) or request.query.get("id", "")
+    try:
+        async with aiohttp.ClientSession() as session:
+            if not movie_id and title and tmdb_api_key():
+                async with session.get(
+                    "https://api.themoviedb.org/3/search/movie",
+                    params={"api_key": tmdb_api_key(), "query": title, "language": "ru-RU"},
+                    timeout=aiohttp.ClientTimeout(total=10),
+                ) as resp:
+                    if resp.status == 200:
+                        data = await resp.json()
+                        results = data.get("results") or []
+                        if results:
+                            movie_id = results[0].get("id")
+            if not movie_id:
+                return web.json_response({})
+            details = await _tmdb_movie_by_id(session, movie_id)
+            return web.json_response(details or {})
+    except Exception as e:
+        print(f"Movie info error: {_redact(e)}")
+        return web.json_response({})
+
 async def api_movie_poster(request):
     title = request.query.get("title", "")
     mtype = request.query.get("type", "movie")
@@ -438,6 +564,7 @@ async def start_web_server():
     app.router.add_post("/api/mood", api_set_mood)
     app.router.add_get("/api/mood", api_get_mood)
     app.router.add_get("/api/random-movie", api_random_movie)
+    app.router.add_get("/api/movie-info", api_movie_info)
     app.router.add_get("/api/poster", api_movie_poster)
     app.router.add_get("/api/date-idea", api_date_idea)
     app.router.add_get("/api/events", api_get_events)

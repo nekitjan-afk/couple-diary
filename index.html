@@ -64,6 +64,33 @@ h2{font-size:24px;font-weight:700;margin-bottom:18px;letter-spacing:-.6px}
 .wish-tab{padding:8px 10px;border-radius:18px;background:var(--card2);font-size:13px;cursor:pointer;font-weight:500;transition:.15s;display:inline-block;white-space:nowrap}
 .wish-tab.active{background:var(--accent);color:#fff}
 .wish-item{background:var(--card);border-radius:20px;padding:16px;margin-bottom:10px;border:1px solid rgba(255,255,255,.04)}
+.movie-card{background:#121216;border:1px solid rgba(139,92,246,.2);border-radius:28px;padding:12px;margin-bottom:16px}
+.movie-poster{position:relative;height:210px;border-radius:22px;overflow:hidden;background:#1a1a22}
+.movie-poster img{width:100%;height:100%;object-fit:cover;display:none}
+.movie-badge{position:absolute;top:12px;left:12px;background:rgba(10,10,14,.72);color:#c4b5fd;border:1px solid rgba(167,139,250,.4);border-radius:999px;padding:6px 12px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+.movie-body{padding:16px 6px 4px}
+.movie-title{font-family:Georgia,'Iowan Old Style','Palatino Linotype',Palatino,serif;font-size:34px;line-height:1.05;font-weight:700;letter-spacing:-.5px;word-break:break-word}
+.movie-meta{color:#a1a1aa;font-size:13px;margin-top:8px;min-height:1em}
+.movie-desc{color:#d4d4d8;font-size:15px;line-height:1.45;margin-top:12px;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.movie-stats{display:none;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:16px;text-align:center}
+.movie-stat .ico{color:#a78bfa;font-size:18px;line-height:1}
+.movie-stat b{display:block;font-size:16px;margin-top:4px;font-weight:700}
+.movie-stat small{display:block;color:#a1a1aa;font-size:11px;margin-top:2px}
+.movie-actions{display:none;gap:8px;margin-top:14px}
+.movie-actions button{flex:1;width:auto;margin:0;padding:14px 8px;border-radius:16px;background:#13261c;color:#4ade80;font-size:13px;box-shadow:none}
+.movie-actions button.active{background:#1b3d2b;box-shadow:inset 0 0 0 1px #4ade80}
+.movie-random{width:100%;margin-top:10px;border-radius:16px;padding:16px;background:linear-gradient(90deg,#7c3aed,#6d28d9);box-shadow:0 8px 24px rgba(109,40,217,.35)}
+.movie-fate{text-align:center;color:#a78bfa;font-size:13px;margin-top:12px}
+.movie-source{text-align:center;min-height:16px;margin-top:6px;font-size:12px}
+.movie-source a{color:#71717a;text-decoration:none}
+.movie-delete{background:transparent;color:#f87171;box-shadow:none;margin-top:4px}
+#wishDetailModal .modal-content{position:relative}
+#wishDetailModal .movie-sheet-x{display:none;position:absolute;top:10px;right:12px;z-index:3;width:36px;height:36px;border-radius:50%;background:rgba(0,0,0,.5);align-items:center;justify-content:center;font-size:22px;cursor:pointer}
+#wishDetailModal.movie-mode .modal-content{background:#0b0b0f;max-width:440px;padding:14px 14px 12px}
+#wishDetailModal.movie-mode .modal-header,#wishDetailModal.movie-mode #wishPlain{display:none}
+#wishDetailModal.movie-mode .movie-sheet-x{display:flex}
+#detailMovieCard{display:none;border:none;background:transparent;padding:0;margin:0}
+#wishDetailModal.movie-mode #detailMovieCard{display:block}
 </style>
 </head>
 <body>
@@ -124,21 +151,27 @@ h2{font-size:24px;font-weight:700;margin-bottom:18px;letter-spacing:-.6px}
       <div class="wish-tab" onclick="setWishTab('мечты')" style="flex:1;text-align:center">✨ Мечты</div>
     </div>
     <div id="wishSubTabs" style="display:flex;gap:8px;margin-bottom:16px"></div>
-    <div id="watchRandom" style="display:none;margin-bottom:16px">
-      <div style="background:#1a1a1e;border-radius:24px;overflow:hidden;border:1px solid rgba(139,92,246,.15)">
-        <img id="randomMoviePoster" alt="" style="width:100%;height:220px;object-fit:cover;display:none">
-        <div style="padding:16px">
-          <div style="font-size:12px;opacity:.5;margin-bottom:6px">Что посмотреть сегодня?</div>
-          <div id="randomMovieTitle" style="font-size:24px;font-weight:700;margin-bottom:4px">Нажми кнопку</div>
-          <div id="randomMovieInfo" style="font-size:13px;opacity:.6;margin-bottom:8px"></div>
-          <div id="movieRating" style="font-size:13px;color:#fbbf24;margin-bottom:8px;display:none"></div>
-          <div id="randomMovieDesc" style="font-size:14px;line-height:1.45;opacity:.85;margin-bottom:12px"></div>
-          <div style="display:flex;gap:8px;margin-bottom:12px">
-            <button onclick="randomMovie()" style="flex:1;background:linear-gradient(90deg,#7c3aed,#a855f7)">🎲 Случайный</button>
-          </div>
-          <button onclick="addRandomToWish()" id="addRandomBtn" style="background:#22c55e;width:100%;display:none">+ Добавить в виш-лист</button>
-          <div id="randomMovieSource" style="font-size:11px;opacity:.45;margin-top:10px"></div>
+    <div id="watchRandom" class="movie-card" style="display:none">
+      <div class="movie-poster">
+        <img data-field="poster" alt="">
+        <div class="movie-badge">✦ для двоих</div>
+      </div>
+      <div class="movie-body">
+        <div data-field="title" class="movie-title">Нажми кнопку</div>
+        <div data-field="meta" class="movie-meta"></div>
+        <div data-field="desc" class="movie-desc"></div>
+        <div class="movie-stats" data-field="stats">
+          <div class="movie-stat"><div class="ico">★</div><b data-field="rating">—</b><small>TMDB</small></div>
+          <div class="movie-stat"><div class="ico">⏱</div><b data-field="runtime">—</b><small>время</small></div>
+          <div class="movie-stat"><div class="ico">🪐</div><b data-field="vibe">—</b><small>настроение</small></div>
         </div>
+        <div class="movie-actions" data-field="actions">
+          <button type="button" data-action="save">✓ Будем смотреть</button>
+          <button type="button" data-action="watched">👁 Просмотрено</button>
+        </div>
+        <button type="button" class="movie-random" data-action="random">🎲 Случайный фильм</button>
+        <div class="movie-fate">✦ Пусть решает случай ✦</div>
+        <div data-field="source" class="movie-source"></div>
       </div>
     </div>
     <div id="wishList"></div>
@@ -151,19 +184,46 @@ h2{font-size:24px;font-weight:700;margin-bottom:18px;letter-spacing:-.6px}
 
 <div class="modal" id="wishDetailModal" onclick="closeWishDetail(event)">
   <div class="modal-content" onclick="event.stopPropagation()">
-    <div class="modal-header">
-      <div class="modal-title" id="wishDetailTitle">Детали</div>
-      <div class="close-modal" onclick="closeWishDetail()">×</div>
+    <div class="movie-sheet-x" onclick="closeWishDetail()">×</div>
+    <div id="wishPlain">
+      <div class="modal-header">
+        <div class="modal-title" id="wishDetailTitle">Детали</div>
+        <div class="close-modal" onclick="closeWishDetail()">×</div>
+      </div>
+      <img id="wishDetailPhoto" style="width:100%;border-radius:16px;margin-bottom:12px;display:none;max-height:200px;object-fit:cover">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
+        <div id="wishDetailLink" style="opacity:.7;word-break:break-all;flex:1"></div>
+        <div onclick="copyWishLink()" style="cursor:pointer;padding:6px;opacity:.6">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+        </div>
+      </div>
+      <div id="wishDetailDesc" style="line-height:1.5;margin-bottom:16px"></div>
+      <button id="wishDeleteBtn" onclick="deleteWish()" style="background:#ef4444;display:none">🗑 Удалить</button>
     </div>
-    <img id="wishDetailPhoto" style="width:100%;border-radius:16px;margin-bottom:12px;display:none;max-height:200px;object-fit:cover">
-    <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
-      <div id="wishDetailLink" style="opacity:.7;word-break:break-all;flex:1"></div>
-      <div onclick="copyWishLink()" style="cursor:pointer;padding:6px;opacity:.6">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+    <div id="detailMovieCard" class="movie-card">
+      <div class="movie-poster">
+        <img data-field="poster" alt="">
+        <div class="movie-badge">✦ для двоих</div>
+      </div>
+      <div class="movie-body">
+        <div data-field="title" class="movie-title"></div>
+        <div data-field="meta" class="movie-meta"></div>
+        <div data-field="desc" class="movie-desc"></div>
+        <div class="movie-stats" data-field="stats">
+          <div class="movie-stat"><div class="ico">★</div><b data-field="rating">—</b><small>TMDB</small></div>
+          <div class="movie-stat"><div class="ico">⏱</div><b data-field="runtime">—</b><small>время</small></div>
+          <div class="movie-stat"><div class="ico">🪐</div><b data-field="vibe">—</b><small>настроение</small></div>
+        </div>
+        <div class="movie-actions" data-field="actions">
+          <button type="button" data-action="save">✓ Будем смотреть</button>
+          <button type="button" data-action="watched">👁 Просмотрено</button>
+        </div>
+        <button type="button" class="movie-random" data-action="random">🎲 Случайный фильм</button>
+        <div class="movie-fate">✦ Пусть решает случай ✦</div>
+        <div data-field="source" class="movie-source"></div>
+        <button type="button" class="movie-delete" data-action="delete">Удалить</button>
       </div>
     </div>
-    <div id="wishDetailDesc" style="line-height:1.5;margin-bottom:16px"></div>
-    <button id="wishDeleteBtn" onclick="deleteWish()" style="background:#ef4444;display:none">🗑 Удалить</button>
   </div>
 </div>
 <div class="modal" id="wishModal" onclick="closeWishModal(event)">
@@ -738,59 +798,107 @@ function setWishTab(tab) {
 }
 
 let lastRandomMovie = null;
+let detailMovie = null;
+let detailSaved = null;
 
-function movieSourceLabel(source) {
-  if (source === 'tmdb') return 'Каталог: The Movie Database';
-  if (source === 'wikipedia') return 'Каталог: Википедия';
+function movieMeta(movie) {
+  if (!movie) return '';
+  const bits = [movie.year, movie.genre].filter(Boolean);
+  if (movie.runtime_label) bits.push('⏱ ' + movie.runtime_label);
+  return bits.join(' · ');
+}
+
+function movieSourceName(movie) {
+  if (!movie) return '';
+  if (movie.source === 'wikipedia' || (movie.link || '').includes('wikipedia.org')) return 'Википедия';
+  if (movie.link || movie.source === 'tmdb') return 'The Movie Database';
   return '';
 }
 
+function applyMovieCard(card, movie, status) {
+  if (!card) return;
+  const field = (name) => card.querySelector('[data-field="' + name + '"]');
+  const title = field('title');
+  const meta = field('meta');
+  const desc = field('desc');
+  const poster = field('poster');
+  const rating = field('rating');
+  const runtime = field('runtime');
+  const vibe = field('vibe');
+  const stats = field('stats');
+  const actions = field('actions');
+  const source = field('source');
+  const ready = !!(movie && movie.title);
+  if (title) title.textContent = ready ? movie.title : 'Нажми кнопку';
+  if (meta) meta.textContent = ready ? movieMeta(movie) : '';
+  if (desc) desc.textContent = ready ? (movie.desc || '') : '';
+  if (rating) rating.textContent = ready && (movie.rating || movie.rating === 0) ? Number(movie.rating).toFixed(1) : '—';
+  if (runtime) runtime.textContent = ready && movie.runtime_label ? movie.runtime_label : '—';
+  if (vibe) vibe.textContent = ready && movie.vibe ? movie.vibe : '—';
+  if (stats) stats.style.display = ready ? 'grid' : 'none';
+  if (actions) actions.style.display = ready ? 'flex' : 'none';
+  if (poster) {
+    if (ready && movie.poster) {
+      poster.alt = movie.title;
+      poster.onerror = () => { poster.style.display = 'none'; };
+      poster.src = movie.poster;
+      poster.style.display = 'block';
+    } else {
+      poster.removeAttribute('src');
+      poster.style.display = 'none';
+    }
+  }
+  card.querySelectorAll('[data-action="save"]').forEach((btn) => btn.classList.toggle('active', status === 'будем смотреть'));
+  card.querySelectorAll('[data-action="watched"]').forEach((btn) => btn.classList.toggle('active', status === 'просмотрено'));
+  const del = card.querySelector('[data-action="delete"]');
+  if (del) del.style.display = detailSaved && String(detailSaved.user_id) === String(userId) ? 'block' : 'none';
+  if (source) {
+    source.textContent = '';
+    const label = movieSourceName(movie);
+    if (ready && movie.link && label) {
+      const link = document.createElement('a');
+      link.href = movie.link;
+      link.target = '_blank';
+      link.rel = 'noopener';
+      link.textContent = label;
+      source.appendChild(link);
+    }
+  }
+}
+
+async function fetchRandomMovie() {
+  const r = await fetch('/api/random-movie');
+  const movie = await r.json();
+  if (!r.ok || !movie || movie.error || !movie.title) throw new Error('movie');
+  return movie;
+}
+
 async function randomMovie() {
-  const titleEl = document.getElementById('randomMovieTitle');
-  const infoEl = document.getElementById('randomMovieInfo');
-  const descEl = document.getElementById('randomMovieDesc');
-  const ratingEl = document.getElementById('movieRating');
-  const posterEl = document.getElementById('randomMoviePoster');
-  const sourceEl = document.getElementById('randomMovieSource');
-  const addBtn = document.getElementById('addRandomBtn');
-  titleEl.textContent = 'Загрузка...';
-  if (infoEl) infoEl.textContent = '';
-  if (descEl) descEl.textContent = '';
-  if (ratingEl) { ratingEl.textContent = ''; ratingEl.style.display = 'none'; }
-  if (sourceEl) sourceEl.textContent = '';
-  if (addBtn) addBtn.style.display = 'none';
-  if (posterEl) { posterEl.style.display = 'none'; posterEl.removeAttribute('src'); }
+  const card = document.getElementById('watchRandom');
+  const title = card && card.querySelector('[data-field="title"]');
+  if (title) title.textContent = 'Загрузка...';
   try {
-    const r = await fetch('/api/random-movie');
-    const m = await r.json();
-    if (!r.ok || !m || m.error || !m.title) {
-      lastRandomMovie = null;
-      titleEl.textContent = 'Не удалось получить фильм';
-      if (infoEl) infoEl.textContent = 'Попробуй ещё раз';
-      return;
-    }
-    lastRandomMovie = m;
-    titleEl.textContent = m.title;
-    if (infoEl) infoEl.textContent = [m.year, m.genre || 'Фильм'].filter(Boolean).join(' · ');
-    if (descEl) descEl.textContent = m.desc || '';
-    if (ratingEl) {
-      if (m.rating || m.rating === 0) {
-        ratingEl.textContent = '★ ' + Number(m.rating).toFixed(1);
-        ratingEl.style.display = 'block';
-      }
-    }
-    if (posterEl && m.poster) {
-      posterEl.alt = m.title;
-      posterEl.onerror = () => { posterEl.style.display = 'none'; };
-      posterEl.src = m.poster;
-      posterEl.style.display = 'block';
-    }
-    if (sourceEl) sourceEl.textContent = movieSourceLabel(m.source);
-    if (addBtn) addBtn.style.display = 'block';
-  } catch(e) {
+    lastRandomMovie = await fetchRandomMovie();
+    lastRandomMovie.status = '';
+    applyMovieCard(card, lastRandomMovie, '');
+  } catch (e) {
     lastRandomMovie = null;
-    titleEl.textContent = 'Ошибка загрузки';
-    if (infoEl) infoEl.textContent = 'Проверь соединение и попробуй ещё раз';
+    applyMovieCard(card, null, '');
+    if (title) title.textContent = 'Не удалось получить фильм';
+  }
+}
+
+async function randomMovieInDetail() {
+  const card = document.getElementById('detailMovieCard');
+  const title = card && card.querySelector('[data-field="title"]');
+  if (title) title.textContent = 'Загрузка...';
+  try {
+    detailSaved = null;
+    detailMovie = await fetchRandomMovie();
+    detailMovie.status = '';
+    applyMovieCard(card, detailMovie, '');
+  } catch (e) {
+    if (title) title.textContent = 'Не удалось получить фильм';
   }
 }
 
@@ -803,28 +911,38 @@ async function fetchMoviePoster(title, type) {
   return null;
 }
 
-async function addRandomToWish() {
-  if (!lastRandomMovie) return;
+async function saveMovie(movie, status) {
+  if (!movie || !movie.title) return false;
+  const existing = wishItems.find((item) => item.cat === 'посмотреть' && item.title === movie.title);
   try {
-    const r = await fetch('/api/wish', {
+    if (!existing) {
+      const r = await fetch('/api/wish', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({
+          user_id: userId,
+          title: movie.title,
+          cat: 'посмотреть',
+          description: movie.desc || [movie.year, movie.genre].filter(Boolean).join(' · '),
+          link: movie.link || '',
+          photo: movie.poster || ''
+        })
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || (d && d.ok === false)) throw new Error('save failed');
+    }
+    const statusRes = await fetch('/api/wish/status', {
       method: 'POST',
       headers: {'Content-Type':'application/json'},
-      body: JSON.stringify({
-        user_id: userId,
-        title: lastRandomMovie.title,
-        cat: 'посмотреть',
-        description: lastRandomMovie.desc || [lastRandomMovie.year, lastRandomMovie.genre].filter(Boolean).join(' · '),
-        link: lastRandomMovie.link || '',
-        photo: lastRandomMovie.poster || ''
-      })
+      body: JSON.stringify({user_id: userId, title: movie.title, status})
     });
-    const d = await r.json().catch(() => ({}));
-    if (!r.ok || (d && d.ok === false)) throw new Error('save failed');
-    document.getElementById('addRandomBtn').style.display = 'none';
-    document.getElementById('randomMovieTitle').textContent = 'Добавлено!';
-    loadWishes();
+    if (!statusRes.ok) throw new Error('status failed');
+    movie.status = status;
+    await loadWishes();
+    return true;
   } catch (e) {
-    alert('Не удалось добавить фильм');
+    alert('Не удалось сохранить фильм');
+    return false;
   }
 }
 
@@ -881,17 +999,47 @@ function renderWatched() {
   `).join('')}</div>`;
 }
 
+function wishFromMovie(movie, saved) {
+  return {
+    title: movie.title,
+    desc: movie.desc || '',
+    link: movie.link || '',
+    photo: movie.poster || '',
+    cat: 'посмотреть',
+    status: movie.status || (saved && saved.status) || 'будем смотреть',
+    user_id: saved ? saved.user_id : userId
+  };
+}
+
 function openWishDetail(idx) {
   const filtered = wishItems.filter(w => w.cat === wishTab);
   const list = wishTab === 'подарки' ? filtered.filter(w => wishOwner === 'me' ? String(w.user_id) === String(userId) : String(w.user_id) !== String(userId)) : filtered;
   const w = list[idx];
   if (!w) return;
   window.currentWish = w;
+  const modal = document.getElementById('wishDetailModal');
+  if (w.cat === 'посмотреть') {
+    detailSaved = w;
+    detailMovie = {
+      title: w.title,
+      desc: w.desc || '',
+      poster: w.photo || '',
+      link: w.link || '',
+      status: w.status || 'будем смотреть'
+    };
+    if (modal) modal.classList.add('movie-mode');
+    applyMovieCard(document.getElementById('detailMovieCard'), detailMovie, detailMovie.status);
+    if (modal) { modal.style.display = 'flex'; modal.classList.add('show'); }
+    enrichDetailMovie(w);
+    return;
+  }
+  detailSaved = null;
+  detailMovie = null;
+  if (modal) modal.classList.remove('movie-mode');
   const titleEl = document.getElementById('wishDetailTitle');
   const photo = document.getElementById('wishDetailPhoto');
   const linkEl = document.getElementById('wishDetailLink');
   const descEl = document.getElementById('wishDetailDesc');
-  const modal = document.getElementById('wishDetailModal');
   const delBtn = document.getElementById('wishDeleteBtn');
   if (titleEl) titleEl.textContent = w.title || '';
   if (photo) { 
@@ -903,9 +1051,53 @@ function openWishDetail(idx) {
   if (delBtn) delBtn.style.display = String(w.user_id) === String(userId) ? 'block' : 'none';
   if (modal) { modal.style.display = 'flex'; modal.classList.add('show'); }
 }
+
+async function enrichDetailMovie(saved) {
+  try {
+    const r = await fetch('/api/movie-info?link=' + encodeURIComponent(saved.link || '') + '&title=' + encodeURIComponent(saved.title || ''));
+    const info = await r.json();
+    if (detailSaved !== saved || !info) return;
+    if (!info.genre && !info.runtime_label && info.rating == null && !info.poster) return;
+    detailMovie = Object.assign({}, detailMovie, {
+      year: info.year || detailMovie.year,
+      genre: info.genre || detailMovie.genre,
+      rating: info.rating != null ? info.rating : detailMovie.rating,
+      runtime_label: info.runtime_label || detailMovie.runtime_label,
+      vibe: info.vibe || detailMovie.vibe,
+      desc: detailMovie.desc || info.desc || '',
+      poster: detailMovie.poster || info.poster || '',
+      link: detailMovie.link || info.link || '',
+      source: info.source || detailMovie.source
+    });
+    applyMovieCard(document.getElementById('detailMovieCard'), detailMovie, detailMovie.status);
+  } catch (e) {}
+}
 function closeWishDetail(e) {
   const modal = document.getElementById('wishDetailModal');
-  if (modal && (!e || e.target.id === 'wishDetailModal')) { modal.classList.remove('show'); modal.style.display = 'none'; }
+  if (modal && (!e || e.target.id === 'wishDetailModal' || e.target.classList.contains('movie-sheet-x'))) {
+    modal.classList.remove('show');
+    modal.classList.remove('movie-mode');
+    modal.style.display = 'none';
+  }
+}
+
+async function onMovieCardAction(card, action, movie, saved) {
+  if (action === 'random') {
+    if (card.id === 'detailMovieCard') return randomMovieInDetail();
+    return randomMovie();
+  }
+  if (action === 'delete') return deleteWish();
+  if (action !== 'save' && action !== 'watched') return;
+  const status = action === 'watched' ? 'просмотрено' : 'будем смотреть';
+  const ok = await saveMovie(movie, status);
+  if (!ok) return;
+  movie.status = status;
+  if (saved) saved.status = status;
+  if (card.id === 'detailMovieCard') {
+    detailSaved = wishItems.find((item) => item.cat === 'посмотреть' && item.title === movie.title) || saved;
+    window.currentWish = detailSaved || window.currentWish;
+  }
+  applyMovieCard(card, movie, status);
 }
 
 function copyWishLink() {
@@ -1033,6 +1225,16 @@ async function randomDate() {
     box.innerHTML = '<div class="date-card">Не удалось загрузить идею</div>';
   }
 }
+document.getElementById('watchRandom').addEventListener('click', (event) => {
+  const action = event.target.closest('[data-action]');
+  if (!action) return;
+  onMovieCardAction(document.getElementById('watchRandom'), action.dataset.action, lastRandomMovie, null);
+});
+document.getElementById('detailMovieCard').addEventListener('click', (event) => {
+  const action = event.target.closest('[data-action]');
+  if (!action) return;
+  onMovieCardAction(document.getElementById('detailMovieCard'), action.dataset.action, detailMovie, detailSaved);
+});
 init();
 </script>
 </body>
