@@ -360,7 +360,7 @@ async def get_home_items(user_id: int):
         return [dict(r) for r in rows]
 
 async def set_home_qty(user_id: int, item_id: int, qty: int):
-    qty = max(1, min(99, int(qty)))
+    qty = max(1, min(25, int(qty)))
     async with pool.acquire() as conn:
         await conn.execute("""
             UPDATE home_items SET qty = $1
