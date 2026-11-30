@@ -86,8 +86,8 @@ input:focus,textarea:focus,select:focus{border-color:#fb7185;box-shadow:0 0 0 3p
 .eyebrow{font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:#fda4af;font-weight:700;margin-bottom:8px}
 .hero h1{font-family:var(--serif);font-size:clamp(40px,12vw,58px);line-height:.95;font-weight:560;letter-spacing:-.04em}
 .hero p,.lede{color:var(--muted);font-size:15px;line-height:1.45;margin-top:10px}
-.quick-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:18px 0 8px}
-button.quick{margin:0;padding:14px 6px;background:rgba(255,255,255,.04);border:1px solid var(--line);box-shadow:none;border-radius:20px;font-size:12px;color:var(--text);display:flex;flex-direction:column;align-items:center;gap:6px}
+.quick-row{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:18px 0 8px}
+button.quick{margin:0;padding:14px 4px;background:rgba(255,255,255,.04);border:1px solid var(--line);box-shadow:none;border-radius:20px;font-size:11px;color:var(--text);display:flex;flex-direction:column;align-items:center;gap:6px}
 button.quick span{font-size:18px;color:#fda4af}
 .days-num{font-family:var(--serif);font-size:92px;font-weight:560;background:linear-gradient(120deg,#fff,#fda4af 45%,#c4b5fd);-webkit-background-clip:text;-webkit-text-fill-color:transparent;letter-spacing:-.05em;line-height:.85}
 .days-widget,.mood-widget,.event-widget{text-align:center;padding:28px 20px;margin-top:14px;border-radius:28px;border:1px solid var(--line);background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.03))}
@@ -116,6 +116,18 @@ h2{font-family:var(--serif);font-size:36px;font-weight:560;margin-bottom:8px;let
 .date-saved .row{display:flex;gap:8px}
 .date-saved button{width:auto;margin:0;padding:8px 12px;font-size:13px;box-shadow:none}
 .date-saved.done{opacity:.6}
+.house-done{font-family:var(--serif);font-size:26px;font-weight:560;margin:18px 0 10px;letter-spacing:-.03em}
+.house-card{display:flex;gap:12px;align-items:flex-start;padding:14px 12px 14px 14px;border-radius:22px;border:1px solid var(--line);background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.03));margin-bottom:10px}
+.house-card.done{opacity:.48}
+.house-check{width:26px;height:26px;border-radius:50%;border:1.5px solid rgba(251,113,133,.75);flex:none;margin-top:3px;display:flex;align-items:center;justify-content:center;cursor:pointer;color:#fff;font-size:14px}
+.house-card.done .house-check{background:linear-gradient(145deg,#fb7185,#a855f7);border-color:transparent}
+.house-card .date-title{font-size:22px}
+.house-card .lede{margin-top:4px}
+.house-meta{display:flex;align-items:center;gap:8px;margin-top:8px}
+.house-place{font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:4px 9px}
+.house-people{margin-left:auto;display:flex}
+.house-people i{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:12px;font-weight:700;background:linear-gradient(145deg,#fb7185,#7c3aed);margin-left:-7px;border:2px solid #120e16}
+button.house-x{width:32px;height:32px;margin:0;padding:0;border-radius:12px;background:transparent;box-shadow:none;color:#b7abbc;font-size:22px;flex:none}
 .segment{display:flex;gap:4px;padding:4px;margin-bottom:14px;border-radius:18px;background:rgba(255,255,255,.04);border:1px solid var(--line)}
 .wish-tab{padding:10px 8px;border-radius:14px;background:transparent;font-size:13px;cursor:pointer;font-weight:700;display:inline-block;white-space:nowrap}
 .segment .wish-tab{flex:1;text-align:center}
@@ -164,7 +176,8 @@ select[style*="2a2a2e"]{background:rgba(255,255,255,.04) !important;border:1px s
     <div class="brand-mark">♡</div>
     <div><b>Couple</b><small>diary</small></div>
   </div>
-  <div class="menu-item" onclick="show('home')"><span class="menu-ico">⌂</span>Главная</div>
+  <div class="menu-item" onclick="show('home')"><span class="menu-ico">✶</span>Главная</div>
+  <div class="menu-item" onclick="show('house')"><span class="menu-ico">⌂</span>Дом</div>
   <div class="menu-item" onclick="show('calendar')"><span class="menu-ico">▦</span>Календарь</div>
   <div class="menu-item" onclick="show('dates')"><span class="menu-ico">♡</span>Свидания</div>
   <div class="menu-item" onclick="show('wishlist')"><span class="menu-ico">★</span>Виш-лист</div>
@@ -179,6 +192,22 @@ select[style*="2a2a2e"]{background:rgba(255,255,255,.04) !important;border:1px s
 <div class="content">
   <div id="home" class="section active">
     <div id="homeWidgets"></div>
+  </div>
+  <div id="house" class="section">
+    <div class="section-head">
+      <div>
+        <div class="eyebrow">быт</div>
+        <h2>Дом</h2>
+      </div>
+      <div class="add-fab" onclick="openHouseModal()">+</div>
+    </div>
+    <div class="segment">
+      <div class="wish-tab active" id="houseTabBuy" onclick="setHouseKind('покупки')">Покупки</div>
+      <div class="wish-tab" id="houseTabDo" onclick="setHouseKind('дела')">Дела</div>
+      <div class="wish-tab" id="houseTabCook" onclick="setHouseKind('рецепты')">Рецепты</div>
+    </div>
+    <div class="cats" id="houseSubs"></div>
+    <div id="houseList"></div>
   </div>
   <div id="calendar" class="section">
     <div class="calendar">
@@ -376,6 +405,24 @@ select[style*="2a2a2e"]{background:rgba(255,255,255,.04) !important;border:1px s
   </div>
 </div>
 
+<div class="modal" id="houseModal" onclick="closeHouseModal(event)">
+  <div class="modal-content" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <div class="modal-title" id="houseModalTitle">Добавить</div>
+      <div class="close-modal" onclick="closeHouseModal()">×</div>
+    </div>
+    <input id="houseTitle" placeholder="Название">
+    <input id="housePlace" placeholder="Где, например кухня">
+    <textarea id="houseNote" placeholder="Заметка" rows="2"></textarea>
+    <div class="eyebrow">кто</div>
+    <div class="cats" id="houseWhoCats">
+      <div class="cat active" onclick="setHouseWho('both')">Оба</div>
+      <div class="cat" onclick="setHouseWho('me')">Я</div>
+      <div class="cat" onclick="setHouseWho('partner')">Партнёр</div>
+    </div>
+    <button onclick="saveHouseItem()">Добавить</button>
+  </div>
+</div>
 <div class="modal" id="planModal" onclick="closePlan(event)">
   <div class="modal-content" onclick="event.stopPropagation()" style="z-index:3000;pointer-events:auto">
     <div class="modal-header">
@@ -431,11 +478,142 @@ function show(id){
   const sec = document.getElementById(id);
   if (sec) sec.classList.add('active');
   const title = document.getElementById('title');
-  if (title) title.textContent = {home:'Главная',calendar:'Календарь',dates:'Свидания',link:'Привязка',wishlist:'Виш-лист'}[id]||id;
+  if (title) title.textContent = {home:'Главная',house:'Дом',calendar:'Календарь',dates:'Свидания',link:'Привязка',wishlist:'Виш-лист'}[id]||id;
   if(id==='calendar') loadEvents();
   if(id==='home') updateHome();
   if(id==='wishlist') loadWishes();
   if(id==='dates') loadSavedDates();
+  if(id==='house') loadHouse();
+}
+
+let houseKind = 'покупки';
+let houseSub = 'продукты';
+let houseWho = 'both';
+let homeItems = [];
+
+function setHouseKind(kind) {
+  houseKind = kind;
+  document.getElementById('houseTabBuy').classList.toggle('active', kind === 'покупки');
+  document.getElementById('houseTabDo').classList.toggle('active', kind === 'дела');
+  document.getElementById('houseTabCook').classList.toggle('active', kind === 'рецепты');
+  renderHouse();
+}
+function setHouseSub(sub) {
+  houseSub = sub;
+  renderHouse();
+}
+function setHouseWho(who) {
+  houseWho = who;
+  renderHouseWho();
+}
+function renderHouseWho() {
+  const box = document.getElementById('houseWhoCats');
+  if (!box) return;
+  box.innerHTML = [['both','Оба'],['me','Я'],['partner','Партнёр']].map(([id, name]) => `<div class="cat ${houseWho===id?'active':''}" onclick="setHouseWho('${id}')">${name}</div>`).join('');
+}
+function personLetter(name, fallback) {
+  const text = (name || '').trim();
+  return (text ? text[0] : fallback).toUpperCase();
+}
+function houseLetters(assignee) {
+  const me = personLetter(user.first_name, 'Я');
+  const them = personLetter(partner && (partner.name || partner.username), 'П');
+  if (!assignee || assignee === 'both') return [me, them];
+  if (String(assignee) === String(userId)) return [me];
+  return [them];
+}
+async function loadHouse() {
+  try {
+    const r = await fetch('/api/home?user_id=' + userId);
+    const data = await r.json();
+    homeItems = Array.isArray(data) ? data : [];
+  } catch (e) {
+    homeItems = [];
+  }
+  renderHouse();
+}
+function renderHouse() {
+  const subs = document.getElementById('houseSubs');
+  if (subs) {
+    subs.innerHTML = houseKind === 'покупки'
+      ? [['продукты','Продукты'],['другие','Другие покупки']].map(([id, name]) => `<div class="cat ${houseSub===id?'active':''}" onclick="setHouseSub('${id}')">${name}</div>`).join('')
+      : '';
+  }
+  const box = document.getElementById('houseList');
+  if (!box) return;
+  let list = homeItems.filter(item => item.kind === houseKind);
+  if (houseKind === 'покупки') list = list.filter(item => (item.sub || 'продукты') === houseSub);
+  list.sort((a, b) => Number(a.done) - Number(b.done) || b.id - a.id);
+  if (!list.length) {
+    const empty = {покупки:'Список пуст. Добавь, что нужно купить.', дела:'Дел пока нет.', рецепты:'Рецептов пока нет.'}[houseKind];
+    box.innerHTML = `<div class="wish-item" style="text-align:center;opacity:.5">${empty}</div>`;
+    return;
+  }
+  const card = (item) => `<div class="house-card ${item.done ? 'done' : ''}">
+      <div class="house-check" data-house-action="toggle" data-id="${item.id}">${item.done ? '✓' : ''}</div>
+      <div class="grow">
+        <div class="date-title">${esc(item.title)}</div>
+        ${item.note ? `<div class="lede">${esc(item.note)}</div>` : ''}
+        <div class="house-meta">
+          ${item.place ? `<span class="house-place">⌖ ${esc(item.place)}</span>` : ''}
+          <span class="house-people">${houseLetters(item.assignee).map(letter => `<i>${esc(letter)}</i>`).join('')}</span>
+        </div>
+      </div>
+      <button type="button" class="house-x" data-house-action="delete" data-id="${item.id}">×</button>
+    </div>`;
+  const open = list.filter(item => !item.done);
+  const done = list.filter(item => item.done);
+  box.innerHTML = open.map(card).join('') + (done.length ? '<div class="house-done">Готово</div>' : '') + done.map(card).join('');
+}
+function openHouseModal() {
+  const titles = {покупки:'Новая покупка', дела:'Новое дело', рецепты:'Новый рецепт'};
+  document.getElementById('houseModalTitle').textContent = titles[houseKind] || 'Добавить';
+  const place = document.getElementById('housePlace');
+  const note = document.getElementById('houseNote');
+  place.style.display = houseKind === 'рецепты' ? 'none' : '';
+  note.style.display = houseKind === 'покупки' ? 'none' : '';
+  place.placeholder = houseKind === 'дела' ? 'Где сделать' : 'Где, например кухня';
+  note.placeholder = houseKind === 'рецепты' ? 'Коротко, как готовить' : 'Заметка';
+  houseWho = 'both';
+  renderHouseWho();
+  const m = document.getElementById('houseModal');
+  m.style.display = 'flex';
+  m.classList.add('show');
+}
+function closeHouseModal(e) {
+  const m = document.getElementById('houseModal');
+  if (m && (!e || e.target.id === 'houseModal')) {
+    m.classList.remove('show');
+    m.style.display = 'none';
+  }
+}
+async function saveHouseItem() {
+  const title = document.getElementById('houseTitle').value.trim();
+  if (!title) return alert('Введи название');
+  try {
+    const r = await fetch('/api/home', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({
+        user_id: userId,
+        kind: houseKind,
+        sub: houseKind === 'покупки' ? houseSub : '',
+        title,
+        place: houseKind === 'рецепты' ? '' : document.getElementById('housePlace').value.trim(),
+        note: houseKind === 'покупки' ? '' : document.getElementById('houseNote').value.trim(),
+        who: houseWho
+      })
+    });
+    const data = await r.json();
+    if (!r.ok || data.ok === false) throw new Error('save');
+    document.getElementById('houseTitle').value = '';
+    document.getElementById('housePlace').value = '';
+    document.getElementById('houseNote').value = '';
+    closeHouseModal();
+    await loadHouse();
+  } catch (e) {
+    alert('Не удалось сохранить');
+  }
 }
 
 function renderCalendar() {
@@ -673,6 +851,7 @@ function updateHome() {
       <p>${partner ? 'Календарь, настроение и то, что хочется вместе.' : 'Привяжите партнёра, и календарь с желаниями станет общим.'}</p>
     </div>
     <div class="quick-row">
+      <button type="button" class="quick" onclick="show('house')"><span>⌂</span>Дом</button>
       <button type="button" class="quick" onclick="show('calendar')"><span>▦</span>Календарь</button>
       <button type="button" class="quick" onclick="show('wishlist')"><span>★</span>Желания</button>
       <button type="button" class="quick" onclick="show('dates')"><span>♡</span>Свидание</button>
@@ -796,7 +975,7 @@ function openNearestEvent() {
   }, 100);
 }
 async function init() {
-  ['planModal','remindModal','eventsModal','eventDetailModal','filtersModal','moodModal','wishModal','wishDetailModal'].forEach(id => {
+  ['planModal','remindModal','eventsModal','eventDetailModal','filtersModal','moodModal','wishModal','wishDetailModal','houseModal'].forEach(id => {
     const el = document.getElementById(id);
     if (el) { el.classList.remove('show'); el.style.display = 'none'; }
   });
@@ -1415,6 +1594,28 @@ function closeFilters(e) {
     m.style.display = 'none';
   }
 }
+document.getElementById('houseList').addEventListener('click', async (event) => {
+  const el = event.target.closest('[data-house-action]');
+  if (!el) return;
+  const id = Number(el.dataset.id);
+  const item = homeItems.find(row => row.id === id);
+  if (!item) return;
+  if (el.dataset.houseAction === 'delete') {
+    if (!confirm('Убрать из списка?')) return;
+    await fetch('/api/home/delete', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({user_id: userId, id})
+    });
+  } else {
+    await fetch('/api/home/done', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({user_id: userId, id, done: !item.done})
+    });
+  }
+  await loadHouse();
+});
 document.getElementById('savedDates').addEventListener('click', async (event) => {
   const button = event.target.closest('[data-date-action]');
   if (!button) return;

@@ -652,6 +652,80 @@ async def api_date_idea(request):
     return web.json_response({"ok": False, "error": "catalog"}, status=502)
 
 
+async def api_get_home(request):
+    try:
+        user_id = int(request.query.get("user_id", 0))
+        rows = await db.get_home_items(user_id)
+        return web.json_response([
+            {
+                "id": row["id"],
+                "user_id": row["user_id"],
+                "kind": row["kind"],
+                "sub": row["sub"],
+                "title": row["title"],
+                "place": row["place"],
+                "note": row["note"],
+                "assignee": row["assignee"],
+                "done": bool(row["done"]),
+            }
+            for row in rows
+        ])
+    except Exception as e:
+        print("home list error:", _redact(e))
+        return web.json_response({"ok": False, "error": "db"}, status=500)
+
+
+async def api_add_home(request):
+    try:
+        data = await request.json()
+        user_id = int(data.get("user_id") or 0)
+        title = (data.get("title") or "").strip()
+        kind = (data.get("kind") or "").strip()
+        sub = (data.get("sub") or "").strip()
+        who = (data.get("who") or "both").strip()
+        if not title:
+            return web.json_response({"ok": False, "error": "title"}, status=400)
+        if kind not in ("покупки", "дела", "рецепты"):
+            return web.json_response({"ok": False, "error": "kind"}, status=400)
+        if kind == "покупки" and sub not in ("продукты", "другие"):
+            sub = "продукты"
+        if kind != "покупки":
+            sub = ""
+        if who not in ("both", "me", "partner"):
+            who = "both"
+        item_id = await db.add_home_item(user_id, kind, sub, title, (data.get("place") or "").strip(), (data.get("note") or "").strip(), who)
+        return web.json_response({"ok": True, "id": item_id})
+    except Exception as e:
+        print("home save error:", _redact(e))
+        return web.json_response({"ok": False, "error": "db"}, status=500)
+
+
+async def api_set_home_done(request):
+    try:
+        data = await request.json()
+        item_id = int(data.get("id") or 0)
+        if not item_id:
+            return web.json_response({"ok": False, "error": "id"}, status=400)
+        await db.set_home_done(int(data.get("user_id") or 0), item_id, 1 if data.get("done") else 0)
+        return web.json_response({"ok": True})
+    except Exception as e:
+        print("home done error:", _redact(e))
+        return web.json_response({"ok": False, "error": "db"}, status=500)
+
+
+async def api_delete_home(request):
+    try:
+        data = await request.json()
+        item_id = int(data.get("id") or 0)
+        if not item_id:
+            return web.json_response({"ok": False, "error": "id"}, status=400)
+        await db.delete_home_item(int(data.get("user_id") or 0), item_id)
+        return web.json_response({"ok": True})
+    except Exception as e:
+        print("home delete error:", _redact(e))
+        return web.json_response({"ok": False, "error": "db"}, status=500)
+
+
 async def api_get_dates(request):
     try:
         user_id = int(request.query.get("user_id", 0))
@@ -778,6 +852,10 @@ async def start_web_server():
     app.router.add_get("/api/movie-info", api_movie_info)
     app.router.add_get("/api/poster", api_movie_poster)
     app.router.add_get("/api/date-idea", api_date_idea)
+    app.router.add_get("/api/home", api_get_home)
+    app.router.add_post("/api/home", api_add_home)
+    app.router.add_post("/api/home/done", api_set_home_done)
+    app.router.add_post("/api/home/delete", api_delete_home)
     app.router.add_get("/api/dates", api_get_dates)
     app.router.add_post("/api/dates", api_add_date)
     app.router.add_post("/api/dates/status", api_set_date_status)
