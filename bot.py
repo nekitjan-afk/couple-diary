@@ -407,8 +407,8 @@ async def api_get_wishes(request):
 
 async def api_get_mood(request):
     user_id = int(request.query.get("user_id", 0))
-    mood = await db.get_partner_mood(user_id)
-    return web.json_response({"mood": mood})
+    mine, partner = await db.get_today_moods(user_id)
+    return web.json_response({"mine": mine, "partner": partner, "mood": partner})
 
 async def api_get_events(request):
     user_id = int(request.query.get("user_id", 0))
@@ -667,6 +667,7 @@ async def api_get_home(request):
                 "note": row["note"],
                 "assignee": row["assignee"],
                 "done": bool(row["done"]),
+                "qty": int(row["qty"] or 1),
             }
             for row in rows
         ])
@@ -710,6 +711,19 @@ async def api_set_home_done(request):
         return web.json_response({"ok": True})
     except Exception as e:
         print("home done error:", _redact(e))
+        return web.json_response({"ok": False, "error": "db"}, status=500)
+
+
+async def api_set_home_qty(request):
+    try:
+        data = await request.json()
+        item_id = int(data.get("id") or 0)
+        if not item_id:
+            return web.json_response({"ok": False, "error": "id"}, status=400)
+        await db.set_home_qty(int(data.get("user_id") or 0), item_id, int(data.get("qty") or 1))
+        return web.json_response({"ok": True})
+    except Exception as e:
+        print("home qty error:", _redact(e))
         return web.json_response({"ok": False, "error": "db"}, status=500)
 
 
@@ -855,6 +869,7 @@ async def start_web_server():
     app.router.add_get("/api/home", api_get_home)
     app.router.add_post("/api/home", api_add_home)
     app.router.add_post("/api/home/done", api_set_home_done)
+    app.router.add_post("/api/home/qty", api_set_home_qty)
     app.router.add_post("/api/home/delete", api_delete_home)
     app.router.add_get("/api/dates", api_get_dates)
     app.router.add_post("/api/dates", api_add_date)

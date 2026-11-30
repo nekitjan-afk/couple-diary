@@ -103,6 +103,7 @@ async def init_db():
                 created_at TEXT
             )
         """)
+        await conn.execute("ALTER TABLE home_items ADD COLUMN IF NOT EXISTS qty INTEGER DEFAULT 1")
         await _ensure_saved_dates(conn)
         await _detach_stale_shares(conn)
 
@@ -350,12 +351,22 @@ async def get_home_items(user_id: int):
         rows = await conn.fetch("""
             SELECT id, user_id, kind, COALESCE(sub, '') AS sub, title,
                    COALESCE(place, '') AS place, COALESCE(note, '') AS note,
-                   COALESCE(assignee, 'both') AS assignee, COALESCE(done, 0) AS done
+                   COALESCE(assignee, 'both') AS assignee, COALESCE(done, 0) AS done,
+                   COALESCE(qty, 1) AS qty
             FROM home_items
             WHERE """ + _visible_clause() + """
             ORDER BY id DESC
         """, user_id)
         return [dict(r) for r in rows]
+
+async def set_home_qty(user_id: int, item_id: int, qty: int):
+    qty = max(1, min(99, int(qty)))
+    async with pool.acquire() as conn:
+        await conn.execute("""
+            UPDATE home_items SET qty = $1
+            WHERE id = $2 AND (user_id = $3 OR partner_id = $3)
+        """, qty, item_id, user_id)
+    return True
 
 async def set_home_done(user_id: int, item_id: int, done: int):
     async with pool.acquire() as conn:
@@ -382,16 +393,18 @@ async def set_mood(user_id: int, mood: str, date: str = None):
             ON CONFLICT (user_id) DO UPDATE SET mood = $2, updated_at = $3
         """, user_id, mood, date)
 
-async def get_partner_mood(user_id: int):
+async def get_today_moods(user_id: int):
     today = datetime.now().strftime("%Y-%m-%d")
     async with pool.acquire() as conn:
-        row = await conn.fetchrow("SELECT partner_id FROM users WHERE user_id = $1", user_id)
-        if not row or not row["partner_id"]:
-            return None
-        mood_row = await conn.fetchrow("SELECT mood, updated_at FROM moods WHERE user_id = $1", row["partner_id"])
-        if not mood_row or mood_row["updated_at"] != today:
-            return None
-        return mood_row["mood"]
+        mine_row = await conn.fetchrow("SELECT mood, updated_at FROM moods WHERE user_id = $1", user_id)
+        mine = mine_row["mood"] if mine_row and mine_row["updated_at"] == today else None
+        user = await conn.fetchrow("SELECT partner_id FROM users WHERE user_id = $1", user_id)
+        partner = None
+        if user and user["partner_id"]:
+            partner_row = await conn.fetchrow("SELECT mood, updated_at FROM moods WHERE user_id = $1", user["partner_id"])
+            if partner_row and partner_row["updated_at"] == today:
+                partner = partner_row["mood"]
+        return mine, partner
 
 async def cleanup_old_events():
     today = datetime.now().strftime("%Y-%m-%d")
