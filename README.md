@@ -25,7 +25,10 @@ pip install -r requirements.txt
 ```
 BOT_TOKEN=123456:ABC-DEF...
 WEBAPP_URL=http://localhost:8080
+TMDB_API_KEY=
 ```
+
+`TMDB_API_KEY` необязателен. Случайный фильм в виш-листе («Смотреть» → «Случайный») запрашивается у [The Movie Database](https://www.themoviedb.org/) (`/discover/movie`). Свой бесплатный ключ можно создать на https://www.themoviedb.org/settings/api и положить в `TMDB_API_KEY`. Если переменная пустая, используется ключ, который уже был в приложении. Если TMDB не отвечает, фильм берётся из категорий фильмов русской Википедии — для этого ключ не нужен. Локальный массив фильмов больше не используется.
 
 ### 4. Запусти
 ```bash

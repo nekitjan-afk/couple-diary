@@ -1,5 +1,8 @@
 import os
+import re
+import random
 import asyncio
+import urllib.parse
 import aiohttp
 from aiohttp import web
 from aiogram import Bot, Dispatcher, types
@@ -13,6 +16,188 @@ load_dotenv()
 BOT_TOKEN = os.getenv("BOT_TOKEN")
 WEBAPP_URL = os.getenv("WEBAPP_URL", "http://localhost:8080")
 PORT = int(os.getenv("PORT", 8080))
+
+# Optional override. Create a free key at https://www.themoviedb.org/settings/api
+# When unset, the key already used by this app is kept so generation works
+# without extra setup. If TMDB is unreachable, movies come from Russian Wikipedia.
+TMDB_API_KEY = os.getenv("TMDB_API_KEY", "").strip()
+_BUNDLED_TMDB_API_KEY = "3fd2be6f0c70a2a598f084ddfb75487c"
+
+TMDB_GENRES_RU = {
+    28: "боевик",
+    12: "приключения",
+    16: "мультфильм",
+    35: "комедия",
+    80: "криминал",
+    99: "документальный",
+    18: "драма",
+    10751: "семейный",
+    14: "фэнтези",
+    36: "история",
+    27: "ужасы",
+    10402: "музыка",
+    9648: "детектив",
+    10749: "мелодрама",
+    878: "фантастика",
+    10770: "телевизионный фильм",
+    53: "триллер",
+    10752: "военный",
+    37: "вестерн",
+}
+
+WIKI_USER_AGENT = "CoupleDiary/1.0 (Telegram mini app movie suggestions)"
+WIKI_LETTERS = "АБВГДЕЖЗИКЛМНОПРСТУФХЦЧШЭЮ"
+
+
+def tmdb_api_key():
+    return TMDB_API_KEY or _BUNDLED_TMDB_API_KEY
+
+
+def _redact(text):
+    key = tmdb_api_key()
+    if key and text:
+        return str(text).replace(key, "***")
+    return str(text)
+
+
+def _movie_from_tmdb(movie):
+    genres = [TMDB_GENRES_RU[gid] for gid in (movie.get("genre_ids") or []) if gid in TMDB_GENRES_RU]
+    poster = None
+    if movie.get("poster_path"):
+        poster = "https://image.tmdb.org/t/p/w500" + movie["poster_path"]
+    movie_id = movie.get("id")
+    rating = movie.get("vote_average")
+    return {
+        "title": movie.get("title") or movie.get("original_title") or "Без названия",
+        "year": (movie.get("release_date") or "")[:4],
+        "rating": round(float(rating), 1) if rating else None,
+        "desc": (movie.get("overview") or "")[:280],
+        "poster": poster,
+        "genre": ", ".join(genres[:2]) if genres else "Фильм",
+        "type": "Фильм",
+        "source": "tmdb",
+        "link": f"https://www.themoviedb.org/movie/{movie_id}" if movie_id else "",
+    }
+
+
+async def _discover_tmdb_movie(session):
+    key = tmdb_api_key()
+    if not key:
+        return None
+    timeout = aiohttp.ClientTimeout(total=10)
+    for _ in range(2):
+        page = random.randint(1, 40)
+        params = {
+            "api_key": key,
+            "language": "ru-RU",
+            "sort_by": "popularity.desc",
+            "include_adult": "false",
+            "vote_count.gte": "50",
+            "page": str(page),
+        }
+        try:
+            async with session.get(
+                "https://api.themoviedb.org/3/discover/movie",
+                params=params,
+                timeout=timeout,
+            ) as resp:
+                if resp.status != 200:
+                    print(f"TMDB status: {resp.status}")
+                    return None
+                data = await resp.json()
+        except Exception as e:
+            print(f"TMDB request failed: {_redact(e)}")
+            return None
+        results = [
+            item for item in (data.get("results") or [])
+            if not item.get("adult") and (item.get("title") or item.get("original_title"))
+        ]
+        if results:
+            return _movie_from_tmdb(random.choice(results))
+    return None
+
+
+def _wiki_year(text, fallback):
+    years = re.findall(r"(?:19|20)\d{2}", text or "")
+    return years[0] if years else str(fallback)
+
+
+def _clean_wiki_title(title):
+    cleaned = re.sub(
+        r"\s*\((?:фильм|мультфильм|кинофильм)(?:,\s*\d{4})?\)\s*$",
+        "",
+        title or "",
+        flags=re.IGNORECASE,
+    )
+    return cleaned.strip() or title
+
+
+async def _discover_wikipedia_movie(session):
+    timeout = aiohttp.ClientTimeout(total=10)
+    headers = {"User-Agent": WIKI_USER_AGENT, "Api-User-Agent": WIKI_USER_AGENT}
+    for _ in range(3):
+        year = random.randint(1990, 2025)
+        params = {
+            "action": "query",
+            "list": "categorymembers",
+            "cmtitle": f"Категория:Фильмы_{year}_года",
+            "cmtype": "page",
+            "cmlimit": "20",
+            "cmsort": "sortkey",
+            "cmstartsortkeyprefix": random.choice(WIKI_LETTERS),
+            "format": "json",
+        }
+        try:
+            async with session.get(
+                "https://ru.wikipedia.org/w/api.php",
+                params=params,
+                headers=headers,
+                timeout=timeout,
+            ) as resp:
+                if resp.status != 200:
+                    continue
+                data = await resp.json(content_type=None)
+        except Exception as e:
+            print(f"Wikipedia list failed: {e}")
+            continue
+        members = (data.get("query") or {}).get("categorymembers") or []
+        titles = [
+            item["title"] for item in members
+            if item.get("title") and "значения" not in item["title"].lower()
+        ]
+        if not titles:
+            continue
+        page_title = random.choice(titles)
+        summary_url = (
+            "https://ru.wikipedia.org/api/rest_v1/page/summary/"
+            + urllib.parse.quote(page_title.replace(" ", "_"), safe="")
+        )
+        try:
+            async with session.get(summary_url, headers=headers, timeout=timeout) as resp:
+                if resp.status != 200:
+                    continue
+                summary = await resp.json(content_type=None)
+        except Exception as e:
+            print(f"Wikipedia summary failed: {e}")
+            continue
+        if summary.get("type") == "disambiguation":
+            continue
+        extract = (summary.get("extract") or "").strip()
+        short = (summary.get("description") or "").strip()
+        raw_title = summary.get("title") or page_title
+        link = ((summary.get("content_urls") or {}).get("desktop") or {}).get("page") or ""
+        return {
+            "title": _clean_wiki_title(raw_title),
+            "year": _wiki_year(f"{raw_title} {short} {extract}", year),
+            "rating": None,
+            "desc": (extract or short)[:280],
+            "poster": ((summary.get("thumbnail") or {}).get("source")) or None,
+            "genre": "Фильм",
+            "type": "Фильм",
+            "source": "wikipedia",
+            "link": link,
+        }
+    return None
 
 bot = Bot(token=BOT_TOKEN)
 dp = Dispatcher()
@@ -135,71 +320,46 @@ async def api_get_events(request):
     return web.json_response([{"title": e[0], "date": e[1], "description": e[2]} for e in events])
 
 async def api_random_movie(request):
-    import random
-    page = random.randint(1, 50)
     try:
         async with aiohttp.ClientSession() as session:
-            url = f"https://api.themoviedb.org/3/discover/movie?api_key=3fd2be6f0c70a2a598f084ddfb75487c&language=ru&sort_by=popularity.desc&page={page}&vote_count.gte=50"
-            print(f"Fetching TMDB: page={page}")
-            async with session.get(url, timeout=aiohttp.ClientTimeout(total=10)) as resp:
-                print(f"TMDB status: {resp.status}")
-                if resp.status != 200:
-                    text = await resp.text()
-                    print(f"TMDB error: {text[:200]}")
-                    return web.json_response({"error": f"TMDB {resp.status}"})
-                data = await resp.json()
-                if data.get("results") and len(data["results"]) > 0:
-                    movie = random.choice(data["results"])
-                    poster = None
-                    if movie.get("poster_path"):
-                        poster = "https://image.tmdb.org/t/p/w500" + movie["poster_path"]
-                    return web.json_response({
-                        "title": movie.get("title") or movie.get("original_title") or "Без названия",
-                        "year": (movie.get("release_date") or "")[:4],
-                        "rating": round(movie.get("vote_average", 0), 1),
-                        "desc": (movie.get("overview") or "")[:200],
-                        "poster": poster,
-                        "genre": "Фильм"
-                    })
-                else:
-                    print("No results from TMDB")
-                    return web.json_response({"error": "No results"})
+            movie = await _discover_tmdb_movie(session)
+            if not movie:
+                print("TMDB unavailable, falling back to Wikipedia")
+                movie = await _discover_wikipedia_movie(session)
+        if not movie or not movie.get("title"):
+            return web.json_response({"error": "Не удалось получить фильм"}, status=502)
+        return web.json_response(movie)
     except Exception as e:
-        print(f"Random movie error: {e}")
-        return web.json_response({"error": str(e)})
+        print(f"Random movie error: {_redact(e)}")
+        return web.json_response({"error": "Не удалось получить фильм"}, status=502)
 
 async def api_movie_poster(request):
     title = request.query.get("title", "")
     mtype = request.query.get("type", "movie")
     if not title:
         return web.json_response({"poster": None})
-    endpoint = "tv" if mtype in ("Сериал", "Аниме") else "movie"
-    try:
-        async with aiohttp.ClientSession() as session:
-            url = f"https://api.themoviedb.org/3/search/{endpoint}?api_key=3fd2be6f0c70a2a598f084ddfb75487c&query={title}&language=en"
-            async with session.get(url) as resp:
-                data = await resp.json()
-                if data.get("results") and data["results"][0].get("poster_path"):
-                    poster = "https://image.tmdb.org/t/p/w500" + data["results"][0]["poster_path"]
-                    return web.json_response({"poster": poster})
-    except Exception as e:
-        print("TMDB error:", e)
-    return web.json_response({"poster": None})
-    title = request.query.get("title", "")
-    mtype = request.query.get("type", "movie")
-    if not title:
+    key = tmdb_api_key()
+    if not key:
         return web.json_response({"poster": None})
     endpoint = "tv" if mtype in ("Сериал", "Аниме") else "movie"
+    timeout = aiohttp.ClientTimeout(total=10)
     try:
         async with aiohttp.ClientSession() as session:
-            url = f"https://api.themoviedb.org/3/search/{endpoint}?api_key=3fd2be6f0c70a2a598f084ddfb75487c&query={title}&language=en"
-            async with session.get(url) as resp:
-                data = await resp.json()
-                if data.get("results") and data["results"][0].get("poster_path"):
-                    poster = "https://image.tmdb.org/t/p/w500" + data["results"][0]["poster_path"]
-                    return web.json_response({"poster": poster})
+            for language in ("ru-RU", "en-US"):
+                async with session.get(
+                    f"https://api.themoviedb.org/3/search/{endpoint}",
+                    params={"api_key": key, "query": title, "language": language},
+                    timeout=timeout,
+                ) as resp:
+                    if resp.status != 200:
+                        continue
+                    data = await resp.json()
+                    results = data.get("results") or []
+                    if results and results[0].get("poster_path"):
+                        poster = "https://image.tmdb.org/t/p/w500" + results[0]["poster_path"]
+                        return web.json_response({"poster": poster})
     except Exception as e:
-        print("TMDB error:", e)
+        print("TMDB poster error:", _redact(e))
     return web.json_response({"poster": None})
 
 async def api_date_idea(request):
