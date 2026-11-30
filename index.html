@@ -95,6 +95,8 @@ input[type=file]::file-selector-button{font-family:inherit;font-weight:700;borde
 input:focus,textarea:focus,select:focus{border-color:#fb7185;box-shadow:0 0 0 3px rgba(251,113,133,.18)}
 .calendar{background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.03));border-radius:28px;padding:18px 14px 10px;margin-bottom:16px;border:1px solid var(--line)}
 .cal-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;font-family:var(--serif);font-weight:560;font-size:26px}
+.cal-jump{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 2px 12px;color:var(--muted);font-size:14px;font-weight:700}
+.cal-jump input{width:auto;margin:0;padding:10px 12px}
 .cal-header span:first-child,.cal-header span:last-child{width:40px;height:40px;display:flex;align-items:center;justify-content:center;border-radius:14px;background:rgba(255,255,255,.05);border:1px solid var(--line);font-family:var(--sans)}
 .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
 .weekday{font-size:11px;color:var(--muted);padding:8px 0;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
@@ -172,8 +174,11 @@ h2{font-family:var(--serif);font-size:36px;font-weight:560;margin-bottom:8px;let
 .cats{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 4px}
 .cat{padding:10px 16px;border-radius:999px;background:rgba(255,255,255,.05);border:1px solid var(--line);font-size:14px;cursor:pointer;font-weight:600}
 .cat.active{background:linear-gradient(135deg,var(--accent),var(--accent-2));border-color:transparent;color:#fff}
-.date-card{padding:22px;border-radius:28px;margin:16px 0;text-align:left;border:1px solid var(--line);background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.03))}
-.date-title{font-family:var(--serif);font-size:32px;line-height:1.08;font-weight:560;letter-spacing:-.03em}
+.date-card{padding:22px;border-radius:28px;margin:16px 0;text-align:left;border:1px solid var(--line);background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.03));overflow:hidden;max-width:100%}
+.date-title,.lede,.shop-name{overflow-wrap:anywhere;word-break:break-word}
+.date-title{font-family:var(--serif);font-size:32px;line-height:1.08;font-weight:560;letter-spacing:-.03em;max-width:100%}
+.grow{min-width:0}
+.house-card{overflow:hidden}
 .date-photo{width:100%;height:190px;object-fit:cover;border-radius:18px;margin-top:14px;display:block}
 .date-source{display:inline-block;margin-top:8px;color:#71717a;font-size:12px;text-decoration:none}
 .saved-block{margin-top:8px}
@@ -237,7 +242,7 @@ html[data-theme="paper"] .shop-count{background:rgba(28,20,32,.08);color:var(--t
 .house-meta{display:flex;align-items:center;gap:8px;margin-top:8px}
 .house-place{font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:4px 9px}
 .house-people{margin-left:auto;display:flex}
-.house-people i{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:12px;font-weight:700;background:linear-gradient(145deg,var(--accent),var(--accent-2));margin-left:-7px;border:2px solid #120e16}
+.house-people i{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:12px;font-weight:700;color:#fff;background:linear-gradient(145deg,var(--accent),var(--accent-2));margin-left:-7px;border:2px solid var(--bg)}
 button.house-x{width:32px;height:32px;margin:0;padding:0;border-radius:12px;background:transparent;box-shadow:none;color:#b7abbc;font-size:22px;flex:none}
 .segment{display:flex;gap:4px;padding:4px;margin-bottom:14px;border-radius:18px;background:rgba(255,255,255,.04);border:1px solid var(--line)}
 .wish-tab{padding:10px 8px;border-radius:14px;background:transparent;font-size:13px;cursor:pointer;font-weight:700;display:inline-block;white-space:nowrap}
@@ -321,7 +326,7 @@ select[style*="2a2a2e"]{background:rgba(255,255,255,.04) !important;border:1px s
       <div class="wish-tab" id="houseTabDo" onclick="setHouseKind('дела')">Дела</div>
       <div class="wish-tab" id="houseTabCook" onclick="setHouseKind('рецепты')">Рецепты</div>
     </div>
-    <div class="cats" id="houseSubs"></div>
+    <div class="segment" id="houseSubs" style="display:none"></div>
     <div id="houseList"></div>
   </div>
   <div id="calendar" class="section">
@@ -331,6 +336,9 @@ select[style*="2a2a2e"]{background:rgba(255,255,255,.04) !important;border:1px s
         <span id="calTitle"></span>
         <span onclick="changeMonth(1)" style="cursor:pointer;padding:8px">›</span>
       </div>
+      <label class="cal-jump">Перейти к дате
+        <input type="date" id="calJump" onchange="jumpToDate(this.value)">
+      </label>
       <div class="cal-grid" id="calWeekdays"></div>
       <div class="cal-grid" id="calDays"></div>
     </div>
@@ -531,9 +539,19 @@ select[style*="2a2a2e"]{background:rgba(255,255,255,.04) !important;border:1px s
       <div class="modal-title" id="houseModalTitle">Добавить</div>
       <div class="close-modal" onclick="closeHouseModal()">×</div>
     </div>
-    <input id="houseTitle" placeholder="Название">
-    <input id="housePlace" placeholder="Где, например кухня">
-    <textarea id="houseNote" placeholder="Заметка" rows="2"></textarea>
+    <input id="houseTitle" maxlength="80" placeholder="Название">
+    <select id="housePlacePick" onchange="onPlacePick()">
+      <option value="">Где</option>
+      <option>Кухня</option>
+      <option>Ванная</option>
+      <option>Гостиная</option>
+      <option>Спальня</option>
+      <option>Прихожая</option>
+      <option>Балкон</option>
+      <option value="custom">Своё место</option>
+    </select>
+    <input id="housePlace" maxlength="40" placeholder="Своё место" style="display:none">
+    <textarea id="houseNote" maxlength="200" placeholder="Заметка" rows="2"></textarea>
     <div class="eyebrow" id="houseWhoLabel">кто</div>
     <div class="cats" id="houseWhoCats">
       <div class="cat active" onclick="setHouseWho('both')">Оба</div>
@@ -620,12 +638,7 @@ const MOODS = [
   {id:'норм', aliases:['норм','нормально'], label:'Норм', face:'😌', tone:'ok'},
   {id:'грустно', aliases:['грустно','плохо'], label:'Грустно', face:'😔', tone:'bad'}
 ];
-const SHOP_AISLES = [
-  ['Молочное', ['молок','сыр','йогурт','творог','кефир','сливк','масл']],
-  ['Мясо, птица и рыба', ['курин','куриц','филе','говя','свин','рыб','лосос','тунец','фарш','индей','бекон','сосиск','колбас']],
-  ['Овощи и фрукты', ['банан','яблок','огур','помид','томат','салат','лук','карто','ягод','апельсин','лимон','гриб']],
-  ['Мелочи и продукты', ['кофе','чай','хлеб','яйц','сахар','соль','макарон','рис','круп','шоколад','печень','вода','сок']]
-];
+const AISLE_ORDER = ['Консервы','Алкоголь','Масла и соусы','Мясо, птица и рыба','Овощи','Фрукты','Крупы и макароны','Молочное','Мелочи и продукты','Разное'];
 const RU_MONTHS = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
 
 function setHouseKind(kind) {
@@ -677,9 +690,13 @@ async function loadHouse() {
 function renderHouse() {
   const subs = document.getElementById('houseSubs');
   if (subs) {
-    subs.innerHTML = houseKind === 'покупки'
-      ? [['продукты','Продукты'],['другие','Другие покупки']].map(([id, name]) => `<div class="cat ${houseSub===id?'active':''}" onclick="setHouseSub('${id}')">${name}</div>`).join('')
-      : '';
+    if (houseKind === 'покупки') {
+      subs.style.display = '';
+      subs.innerHTML = [['продукты','Продукты'],['другие','Другие покупки']].map(([id, name]) => `<div class="wish-tab ${houseSub===id?'active':''}" onclick="setHouseSub('${id}')">${name}</div>`).join('');
+    } else {
+      subs.style.display = 'none';
+      subs.innerHTML = '';
+    }
   }
   const box = document.getElementById('houseList');
   if (!box) return;
@@ -712,15 +729,30 @@ function renderHouse() {
   const done = list.filter(item => item.done);
   box.innerHTML = open.map(card).join('') + (done.length ? doneHead() : '') + done.map(card).join('');
 }
+function shopHas(text, ...words) {
+  return words.some(word => word.length <= 4 ? new RegExp('(^|[^а-яё])' + word).test(text) : text.includes(word));
+}
 function shopAisle(title) {
-  const text = String(title || '').toLowerCase();
-  const found = SHOP_AISLES.find(([, words]) => words.some(word => text.includes(word)));
-  return found ? found[0] : 'Разное';
+  const text = String(title || '').toLowerCase().replace(/ё/g, 'е');
+  const has = (...words) => shopHas(text, ...words);
+  if (has('консерв', 'тушен', 'тушон', 'шпрот', 'сайр')) return 'Консервы';
+  if (has('виноград')) return 'Фрукты';
+  if (has('вино', 'виски', 'водк', 'коньяк', 'пиво', 'шампан', 'ром', 'джин', 'ликер', 'текил', 'бренди', 'настойк')) return 'Алкоголь';
+  if (has('сливочн') && has('масло')) return 'Молочное';
+  if (has('подсолнеч', 'оливков', 'растител', 'кунжут', 'соус', 'уксус', 'майонез', 'кетчуп') || (has('масло') && !has('сливоч'))) return 'Масла и соусы';
+  if (has('курин', 'куриц', 'грудк', 'свинин', 'говя', 'индей', 'фарш', 'бекон', 'сосиск', 'колбас', 'ветчин', 'рыб', 'лосос', 'тунец', 'филе', 'мяс', 'ножк', 'крыл', 'окороч', 'бедр', 'утк', 'баранин', 'кревет', 'кальмар', 'рагу', 'цыпл')) return 'Мясо, птица и рыба';
+  if (has('огур', 'помид', 'томат', 'салат', 'лук', 'карто', 'морков', 'капуст', 'перец', 'кабач', 'баклаж', 'свекл', 'редис', 'чеснок', 'укроп', 'петруш', 'брокколи', 'шпинат', 'тыкв', 'гриб')) return 'Овощи';
+  if (has('банан', 'яблок', 'апельсин', 'лимон', 'ягод', 'ананас', 'груш', 'персик', 'манго', 'киви', 'арбуз', 'дыня', 'вишн', 'клубник', 'малин', 'черник', 'абрикос', 'гранат', 'мандарин', 'слива')) return 'Фрукты';
+  if (has('макарон', 'спагет', 'греч', 'рис', 'круп', 'овсян', 'пшен', 'перлов', 'булгур', 'лапш', 'вермишел')) return 'Крупы и макароны';
+  if (has('молок', 'сыр', 'йогурт', 'творог', 'кефир', 'сливк', 'сливоч', 'ряжен', 'сметан')) return 'Молочное';
+  if (has('кофе', 'чай', 'хлеб', 'яйц', 'сахар', 'соль', 'шоколад', 'печень', 'вода', 'сок', 'семк', 'семеч', 'орех')) return 'Мелочи и продукты';
+  return 'Разное';
 }
 function shopRecent() {
   try { return JSON.parse(localStorage.getItem('shopRecent') || '[]'); } catch (e) { return []; }
 }
 function rememberShop(title) {
+  if (houseSub !== 'продукты') return;
   const next = [title, ...shopRecent().filter(item => item.toLowerCase() !== title.toLowerCase())].slice(0, 8);
   try { localStorage.setItem('shopRecent', JSON.stringify(next)); } catch (e) {}
 }
@@ -733,7 +765,7 @@ function shopRow(item) {
   return `<div class="shop-row ${item.done ? 'done' : ''}">
     <div class="house-check" data-house-action="toggle" data-id="${item.id}">${item.done ? '✓' : ''}</div>
     <div class="shop-name">${esc(item.title)}</div>
-    <button type="button" class="shop-qty" data-house-action="qty" data-id="${item.id}">${qty > 1 ? qty : '#'}</button>
+    <button type="button" class="shop-qty" data-house-action="qty" data-id="${item.id}">${qty}</button>
     <span class="house-people">${letters}</span>
     <button type="button" class="house-x" data-house-action="delete" data-id="${item.id}">×</button>
   </div>`;
@@ -742,11 +774,11 @@ function renderShop(box, list) {
   const open = list.filter(item => !item.done);
   const done = list.filter(item => item.done);
   const openKeys = new Set(open.map(item => item.title.toLowerCase()));
-  const chips = shopRecent().filter(title => !openKeys.has(title.toLowerCase()));
+  const chips = houseSub === 'продукты' ? shopRecent().filter(title => !openKeys.has(title.toLowerCase())) : [];
   const placeholder = houseSub === 'другие' ? 'Добавить лампочки, батарейки...' : 'Добавить молоко, сыр, фрукты...';
   let html = `<form class="shop-add" onsubmit="return addShopQuick(event)">
       <span>+</span>
-      <input id="shopQuick" placeholder="${placeholder}" autocomplete="off">
+      <input id="shopQuick" maxlength="240" placeholder="${placeholder}" autocomplete="off">
     </form>`;
   if (chips.length) {
     html += `<div class="shop-chips">${chips.map(title => `<span class="shop-chip" data-shop-add="${esc(title)}">+ ${esc(title)} <i data-shop-forget="${esc(title)}">×</i></span>`).join('')}</div>`;
@@ -758,7 +790,7 @@ function renderShop(box, list) {
     groups.get(name).push(item);
   });
   const names = houseSub === 'продукты'
-    ? [...SHOP_AISLES.map(row => row[0]), 'Разное'].filter(name => groups.has(name))
+    ? AISLE_ORDER.filter(name => groups.has(name))
     : [...groups.keys()];
   if (!open.length) html += `<div class="wish-item" style="text-align:center;opacity:.5">Список пуст. Напиши, что купить.</div>`;
   names.forEach(name => {
@@ -791,7 +823,7 @@ async function addShopTitles(titles) {
 async function addShopQuick(event) {
   event.preventDefault();
   const input = document.getElementById('shopQuick');
-  const titles = input.value.split(/[,;\n]/).map(part => part.trim()).filter(Boolean);
+  const titles = input.value.split(/[,;\n]/).map(part => part.trim().slice(0, 80)).filter(Boolean);
   if (!titles.length) return false;
   try {
     await addShopTitles(titles);
@@ -829,11 +861,16 @@ function openSettings() {
 function openHouseModal() {
   const titles = {покупки:'Новая покупка', дела:'Новое дело', рецепты:'Новый рецепт'};
   document.getElementById('houseModalTitle').textContent = titles[houseKind] || 'Добавить';
+  const placePick = document.getElementById('housePlacePick');
   const place = document.getElementById('housePlace');
   const note = document.getElementById('houseNote');
-  place.style.display = houseKind === 'рецепты' ? 'none' : '';
+  const showPlace = houseKind !== 'рецепты';
+  placePick.style.display = showPlace ? '' : 'none';
+  place.style.display = 'none';
+  place.value = '';
+  placePick.value = '';
+  if (placePick.options[0]) placePick.options[0].text = houseKind === 'дела' ? 'Где сделать' : 'Где, например кухня';
   note.style.display = houseKind === 'покупки' ? 'none' : '';
-  place.placeholder = houseKind === 'дела' ? 'Где сделать' : 'Где, например кухня';
   note.placeholder = houseKind === 'рецепты' ? 'Коротко, как готовить' : 'Заметка';
   houseWho = 'both';
   renderHouseWho();
@@ -859,15 +896,16 @@ async function saveHouseItem() {
         user_id: userId,
         kind: houseKind,
         sub: houseKind === 'покупки' ? houseSub : '',
-        title,
-        place: houseKind === 'рецепты' ? '' : document.getElementById('housePlace').value.trim(),
-        note: houseKind === 'покупки' ? '' : document.getElementById('houseNote').value.trim(),
+        title: title.slice(0, 80),
+        place: houseKind === 'рецепты' ? '' : housePlaceValue(),
+        note: houseKind === 'покупки' ? '' : document.getElementById('houseNote').value.trim().slice(0, 200),
         who: houseWho
       })
     });
     const data = await r.json();
     if (!r.ok || data.ok === false) throw new Error('save');
     document.getElementById('houseTitle').value = '';
+    document.getElementById('housePlacePick').value = '';
     document.getElementById('housePlace').value = '';
     document.getElementById('houseNote').value = '';
     closeHouseModal();
@@ -877,6 +915,27 @@ async function saveHouseItem() {
   }
 }
 
+function onPlacePick() {
+  const custom = document.getElementById('housePlacePick').value === 'custom';
+  const field = document.getElementById('housePlace');
+  field.style.display = custom ? '' : 'none';
+  if (!custom) field.value = '';
+}
+function housePlaceValue() {
+  const pick = document.getElementById('housePlacePick').value;
+  if (!pick) return '';
+  if (pick === 'custom') return document.getElementById('housePlace').value.trim().slice(0, 40);
+  return pick;
+}
+function jumpToDate(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value || '')) return;
+  const [year, month, day] = value.split('-').map(Number);
+  const picked = new Date(year, month - 1, day);
+  if (Number.isNaN(picked.getTime())) return;
+  currentDate = new Date(year, month - 1, 1);
+  renderCalendar();
+  onDateClick(value);
+}
 function renderCalendar() {
   const year = currentDate.getFullYear();
   const month = currentDate.getMonth();
@@ -1972,7 +2031,7 @@ document.getElementById('houseList').addEventListener('click', async (event) => 
       body: JSON.stringify({user_id: userId, id})
     });
   } else if (el.dataset.houseAction === 'qty') {
-    const next = (Number(item.qty) || 1) % 9 + 1;
+    const next = (Number(item.qty) || 1) % 25 + 1;
     await fetch('/api/home/qty', {
       method: 'POST',
       headers: {'Content-Type':'application/json'},

@@ -488,168 +488,78 @@ async def api_movie_poster(request):
         print("TMDB poster error:", _redact(e))
     return web.json_response({"poster": None})
 
-# Public catalogs, no key. Filters map onto their query params.
-# Activities: https://www.boredapi.com/api/activity?type=
-# Recipes:    https://www.themealdb.com/api/json/v1/1/random.php
-DATE_FILTERS = {
-    "общение": ["social"],
-    "отдых": ["relaxation"],
-    "еда": ["meal"],
-    "актив": ["recreational"],
-    "творчество": ["diy", "music"],
-    "all": ["social", "relaxation", "recreational", "diy", "music", "meal"],
+# Curated couple dates. Bored API returns chores and hobbies, not dates.
+DATE_IDEAS = {
+    "общение": [
+        ("Ужин без телефонов", "Экраны в другой комнате, разговор только вдвоём"),
+        ("Прогулка и один вопрос", "Спросите то, о чём давно не говорили"),
+        ("Письма друг другу", "Короткое письмо и чтение вслух"),
+        ("Кофе и планы на месяц", "Час в кафе: что хотите сделать вместе"),
+        ("Вечер старых фото", "Листайте снимки и рассказывайте истории"),
+        ("Настольная игра", "Одна партия без спешки"),
+        ("Медленный завтрак", "Утро дома и разговор ни о чём срочном"),
+        ("Ночная прогулка", "Тихие улицы и всё, что не успели сказать днём"),
+    ],
+    "отдых": [
+        ("Пикник в парке", "Плед, фрукты и час без дел"),
+        ("Спа-вечер дома", "Маски, тёплый душ и тихая музыка"),
+        ("Закат на набережной", "Сесть и смотреть, как темнеет"),
+        ("Кино под пледом", "Один фильм, который давно откладывали"),
+        ("Завтрак не дома", "Кафе без спешки"),
+        ("День без плана", "Парк, книга или диван — решить на месте"),
+        ("Чай у окна", "Тёплый напиток и ничего срочного"),
+        ("Полдня за городом", "Лес или вода, без плотного маршрута"),
+    ],
+    "еда": [
+        ("Паста на двоих", "Один соус и два фартука"),
+        ("Завтрак на балконе", "Яичница, кофе и медленное утро"),
+        ("Три десерта", "Купить разные и выбрать любимый"),
+        ("Ужин при свечах", "Простое блюдо и накрытый стол"),
+        ("Пицца своими руками", "Тесто и начинка, кто что любит"),
+        ("Новый рецепт", "Одно блюдо, которого ещё не готовили"),
+        ("Завтрак в постель", "Поднос, чай и никуда не спешить"),
+        ("Уличная еда", "Одна точка, которую давно хотели попробовать"),
+    ],
+    "актив": [
+        ("Велопрогулка", "Неспешный круг по парку или набережной"),
+        ("Каток", "Час на льду и горячий напиток после"),
+        ("Новый район пешком", "Дойти туда, где ещё не были"),
+        ("Растяжка дома", "Двадцать минут на коврике"),
+        ("Боулинг", "Одна партия без серьёзного счёта"),
+        ("Бассейн", "Дорожки и потом тёплый душ"),
+        ("Короткая тропа", "Пара часов на природе и термос"),
+        ("Танцы на кухне", "Один плейлист и никакой публики"),
+    ],
+    "творчество": [
+        ("Рисуем друг друга", "Десять минут и карандаш"),
+        ("Общий плейлист", "По десять песен, которые хотите услышать вместе"),
+        ("Фотопрогулка", "Десять кадров только друг о друге"),
+        ("Печенье своими руками", "Мука, форма и что получится"),
+        ("Коллаж из фото", "Одна страница воспоминаний за вечер"),
+        ("Рассказ по предложению", "По очереди по одной фразе"),
+        ("Открытки дома", "Бумага, ножницы и пара конвертов"),
+        ("Минута на камеру", "Короткое видео о вашем обычном вечере"),
+    ],
 }
-DATE_CAT_BY_TYPE = {
-    "social": "общение",
-    "relaxation": "отдых",
-    "recreational": "актив",
-    "diy": "творчество",
-    "music": "творчество",
-    "cooking": "еда",
-    "meal": "еда",
-}
-_RU_CACHE = {}
-
-
-async def _to_ru(session, text):
-    text = (text or "").strip()
-    if not text:
-        return ""
-    if re.search(r"[А-Яа-яЁё]", text):
-        return text
-    cached = _RU_CACHE.get(text)
-    if cached:
-        return cached
-    try:
-        async with session.get(
-            "https://api.mymemory.translated.net/get",
-            params={"q": text[:400], "langpair": "en|ru"},
-            timeout=aiohttp.ClientTimeout(total=8),
-        ) as resp:
-            if resp.status != 200:
-                return text
-            data = await resp.json(content_type=None)
-        translated = ((data.get("responseData") or {}).get("translatedText") or "").strip()
-        if not translated or "MYMEMORY WARNING" in translated.upper():
-            return text
-        _RU_CACHE[text] = translated
-        return translated
-    except Exception as e:
-        print("translate error:", _redact(e))
-        return text
-
-
-def _date_price_label(price):
-    try:
-        price = float(price)
-    except (TypeError, ValueError):
-        price = 0
-    if price <= 0:
-        return "бесплатно"
-    if price < 0.4:
-        return "недорого"
-    return "нужен бюджет"
-
-
-def _date_people_label(participants):
-    try:
-        count = int(participants)
-    except (TypeError, ValueError):
-        count = 1
-    if count <= 2:
-        return "на двоих"
-    return f"компания до {count}"
-
-
-async def _bored_idea(session, kind):
-    async with session.get(
-        "https://www.boredapi.com/api/activity",
-        params={"type": kind},
-        timeout=aiohttp.ClientTimeout(total=10),
-    ) as resp:
-        if resp.status != 200:
-            return None
-        data = await resp.json(content_type=None)
-    activity = (data.get("activity") or "").strip()
-    if not activity or data.get("type") != kind:
-        return None
-    try:
-        if int(data.get("participants") or 1) > 4:
-            return None
-    except (TypeError, ValueError):
-        pass
-    return {
-        "ok": True,
-        "title": await _to_ru(session, activity),
-        "type": kind,
-        "description": " · ".join([
-            _date_people_label(data.get("participants")),
-            _date_price_label(data.get("price")),
-        ]),
-        "link": (data.get("link") or "").strip(),
-        "photo": "",
-        "source": "Bored",
-    }
-
-
-async def _meal_idea(session):
-    async with session.get(
-        "https://www.themealdb.com/api/json/v1/1/random.php",
-        timeout=aiohttp.ClientTimeout(total=10),
-    ) as resp:
-        if resp.status != 200:
-            return None
-        data = await resp.json(content_type=None)
-    meals = data.get("meals") or []
-    if not meals:
-        return None
-    meal = meals[0]
-    name = (meal.get("strMeal") or "").strip()
-    if not name:
-        return None
-    name_ru = await _to_ru(session, name)
-    area = (meal.get("strArea") or "").strip()
-    category = (meal.get("strCategory") or "").strip()
-    hint = " ".join(part for part in (area, category) if part)
-    description = await _to_ru(session, hint) if hint else "Рецепт на двоих"
-    meal_id = meal.get("idMeal")
-    return {
-        "ok": True,
-        "title": f"Готовим вместе: {name_ru}",
-        "type": "meal",
-        "description": description,
-        "link": f"https://www.themealdb.com/meal/{meal_id}" if meal_id else "https://www.themealdb.com/",
-        "photo": meal.get("strMealThumb") or "",
-        "source": "TheMealDB",
-    }
-
-
-async def _idea_of_kind(session, kind):
-    if kind == "meal":
-        idea = await _meal_idea(session)
-        if idea:
-            return idea
-        idea = await _bored_idea(session, "cooking")
-        return idea
-    return await _bored_idea(session, kind)
-
-
 async def api_date_idea(request):
     cat = request.query.get("cat", "all")
-    if cat not in DATE_FILTERS:
+    if cat not in DATE_IDEAS:
         cat = "all"
-    kinds = DATE_FILTERS[cat]
-    try:
-        async with aiohttp.ClientSession() as session:
-            for _ in range(4):
-                idea = await _idea_of_kind(session, random.choice(kinds))
-                if not idea:
-                    continue
-                idea["cat"] = cat if cat != "all" else DATE_CAT_BY_TYPE.get(idea.get("type"), "all")
-                return web.json_response(idea)
-    except Exception as e:
-        print("date idea error:", _redact(e))
-    return web.json_response({"ok": False, "error": "catalog"}, status=502)
+    if cat == "all":
+        pool = [(key, title, text) for key, ideas in DATE_IDEAS.items() for title, text in ideas]
+    else:
+        pool = [(cat, title, text) for title, text in DATE_IDEAS[cat]]
+    chosen, title, description = random.choice(pool)
+    return web.json_response({
+        "ok": True,
+        "title": title,
+        "type": chosen,
+        "description": description,
+        "link": "",
+        "photo": "",
+        "source": "каталог",
+        "cat": chosen,
+    })
 
 
 async def api_get_home(request):
@@ -680,7 +590,7 @@ async def api_add_home(request):
     try:
         data = await request.json()
         user_id = int(data.get("user_id") or 0)
-        title = (data.get("title") or "").strip()
+        title = (data.get("title") or "").strip()[:80]
         kind = (data.get("kind") or "").strip()
         sub = (data.get("sub") or "").strip()
         who = (data.get("who") or "both").strip()
@@ -694,7 +604,9 @@ async def api_add_home(request):
             sub = ""
         if who not in ("both", "me", "partner"):
             who = "both"
-        item_id = await db.add_home_item(user_id, kind, sub, title, (data.get("place") or "").strip(), (data.get("note") or "").strip(), who)
+        place = (data.get("place") or "").strip()[:40]
+        note = (data.get("note") or "").strip()[:200]
+        item_id = await db.add_home_item(user_id, kind, sub, title, place, note, who)
         return web.json_response({"ok": True, "id": item_id})
     except Exception as e:
         print("home save error:", _redact(e))
