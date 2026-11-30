@@ -757,7 +757,7 @@ async def api_add_date(request):
         return web.json_response({"ok": True, "already": not created})
     except Exception as e:
         print("date save error:", _redact(e))
-        return web.json_response({"ok": False, "error": "db"}, status=500)
+        return web.json_response({"ok": False, "error": "db", "detail": type(e).__name__}, status=500)
 
 
 async def api_set_date_status(request):
