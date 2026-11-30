@@ -376,6 +376,29 @@ async def set_home_done(user_id: int, item_id: int, done: int):
         """, done, item_id, user_id)
     return True
 
+async def delete_done_home_items(user_id: int, kind: str, sub: str = ""):
+    async with pool.acquire() as conn:
+        if kind == "покупки":
+            await conn.execute(
+                """
+                DELETE FROM home_items
+                WHERE kind = $2
+                  AND COALESCE(NULLIF(sub, ''), 'продукты') = $3
+                  AND COALESCE(done, 0) = 1
+                  AND """ + _visible_clause(),
+                user_id, kind, sub or "продукты",
+            )
+        else:
+            await conn.execute(
+                """
+                DELETE FROM home_items
+                WHERE kind = $2
+                  AND COALESCE(done, 0) = 1
+                  AND """ + _visible_clause(),
+                user_id, kind,
+            )
+    return True
+
 async def delete_home_item(user_id: int, item_id: int):
     async with pool.acquire() as conn:
         await conn.execute("""

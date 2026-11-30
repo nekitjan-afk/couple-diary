@@ -727,6 +727,24 @@ async def api_set_home_qty(request):
         return web.json_response({"ok": False, "error": "db"}, status=500)
 
 
+async def api_clear_done_home(request):
+    try:
+        data = await request.json()
+        kind = (data.get("kind") or "").strip()
+        if kind not in ("покупки", "дела", "рецепты"):
+            return web.json_response({"ok": False, "error": "kind"}, status=400)
+        sub = (data.get("sub") or "").strip()
+        if kind == "покупки" and sub not in ("продукты", "другие"):
+            sub = "продукты"
+        if kind != "покупки":
+            sub = ""
+        await db.delete_done_home_items(int(data.get("user_id") or 0), kind, sub)
+        return web.json_response({"ok": True})
+    except Exception as e:
+        print("home clear error:", _redact(e))
+        return web.json_response({"ok": False, "error": "db"}, status=500)
+
+
 async def api_delete_home(request):
     try:
         data = await request.json()
@@ -871,6 +889,7 @@ async def start_web_server():
     app.router.add_post("/api/home/done", api_set_home_done)
     app.router.add_post("/api/home/qty", api_set_home_qty)
     app.router.add_post("/api/home/delete", api_delete_home)
+    app.router.add_post("/api/home/clear-done", api_clear_done_home)
     app.router.add_get("/api/dates", api_get_dates)
     app.router.add_post("/api/dates", api_add_date)
     app.router.add_post("/api/dates/status", api_set_date_status)
