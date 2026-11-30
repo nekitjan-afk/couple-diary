@@ -126,15 +126,18 @@ h2{font-size:24px;font-weight:700;margin-bottom:18px;letter-spacing:-.6px}
     <div id="wishSubTabs" style="display:flex;gap:8px;margin-bottom:16px"></div>
     <div id="watchRandom" style="display:none;margin-bottom:16px">
       <div style="background:#1a1a1e;border-radius:24px;overflow:hidden;border:1px solid rgba(139,92,246,.15)">
-        <img id="randomMoviePoster" style="width:100%;height:220px;object-fit:cover;display:none">
+        <img id="randomMoviePoster" alt="" style="width:100%;height:220px;object-fit:cover;display:none">
         <div style="padding:16px">
           <div style="font-size:12px;opacity:.5;margin-bottom:6px">Что посмотреть сегодня?</div>
           <div id="randomMovieTitle" style="font-size:24px;font-weight:700;margin-bottom:4px">Нажми кнопку</div>
-          <div id="randomMovieInfo" style="font-size:13px;opacity:.6;margin-bottom:16px"></div>
+          <div id="randomMovieInfo" style="font-size:13px;opacity:.6;margin-bottom:8px"></div>
+          <div id="movieRating" style="font-size:13px;color:#fbbf24;margin-bottom:8px;display:none"></div>
+          <div id="randomMovieDesc" style="font-size:14px;line-height:1.45;opacity:.85;margin-bottom:12px"></div>
           <div style="display:flex;gap:8px;margin-bottom:12px">
             <button onclick="randomMovie()" style="flex:1;background:linear-gradient(90deg,#7c3aed,#a855f7)">🎲 Случайный</button>
           </div>
           <button onclick="addRandomToWish()" id="addRandomBtn" style="background:#22c55e;width:100%;display:none">+ Добавить в виш-лист</button>
+          <div id="randomMovieSource" style="font-size:11px;opacity:.45;margin-top:10px"></div>
         </div>
       </div>
     </div>
@@ -734,81 +737,60 @@ function setWishTab(tab) {
   renderWishlist();
 }
 
-const MOVIES = [
-  {title:'Интерстеллар', en:'Interstellar', year:2014, genre:'Фантастика', type:'Фильм'},
-  {title:'Начало', en:'Inception', year:2010, genre:'Триллер', type:'Фильм'},
-  {title:'Темный рыцарь', en:'The Dark Knight', year:2008, genre:'Боевик', type:'Фильм'},
-  {title:'Паразиты', en:'Parasite', year:2019, genre:'Триллер', type:'Фильм'},
-  {title:'Дюна', en:'Dune', year:2021, genre:'Фантастика', type:'Фильм'},
-  {title:'Оппенгеймер', en:'Oppenheimer', year:2023, genre:'Биография', type:'Фильм'},
-  {title:'Бойцовский клуб', en:'Fight Club', year:1999, genre:'Драма', type:'Фильм'},
-  {title:'Матрица', en:'The Matrix', year:1999, genre:'Фантастика', type:'Фильм'},
-  {title:'Побег из Шоушенка', en:'The Shawshank Redemption', year:1994, genre:'Драма', type:'Фильм'},
-  {title:'Форрест Гамп', en:'Forrest Gump', year:1994, genre:'Драма', type:'Фильм'},
-  {title:'Джокер', en:'Joker', year:2019, genre:'Драма', type:'Фильм'},
-  {title:'Ла-Ла Ленд', en:'La La Land', year:2016, genre:'Мюзикл', type:'Фильм'},
-  {title:'Зеленая книга', en:'Green Book', year:2018, genre:'Драма', type:'Фильм'},
-  {title:'Душа', en:'Soul', year:2020, genre:'Анимация', type:'Фильм'},
-  {title:'Человек-паук: Через вселенные', en:'Spider-Man: Into the Spider-Verse', year:2018, genre:'Анимация', type:'Фильм'},
-  {title:'Великий Гэтсби', en:'The Great Gatsby', year:2013, genre:'Драма', type:'Фильм'},
-  {title:'Титаник', en:'Titanic', year:1997, genre:'Романтика', type:'Фильм'},
-  {title:'Гладиатор', en:'Gladiator', year:2000, genre:'Боевик', type:'Фильм'},
-  {title:'Аватар', en:'Avatar', year:2009, genre:'Фантастика', type:'Фильм'},
-  {title:'Властелин колец', en:'The Lord of the Rings', year:2001, genre:'Фэнтези', type:'Фильм'},
-  {title:'Гарри Поттер', en:'Harry Potter', year:2001, genre:'Фэнтези', type:'Фильм'},
-  {title:'Звездные войны', en:'Star Wars', year:1977, genre:'Фантастика', type:'Фильм'},
-  {title:'Крестный отец', en:'The Godfather', year:1972, genre:'Драма', type:'Фильм'},
-  {title:'Молчание ягнят', en:'The Silence of the Lambs', year:1991, genre:'Триллер', type:'Фильм'},
-  {title:'Список Шиндлера', en:'Schindlers List', year:1993, genre:'Драма', type:'Фильм'},
-  {title:'Пианист', en:'The Pianist', year:2002, genre:'Драма', type:'Фильм'},
-  {title:'Амели', en:'Amelie', year:2001, genre:'Романтика', type:'Фильм'},
-  {title:'1+1', en:'The Intouchables', year:2011, genre:'Драма', type:'Фильм'},
-  {title:'Остров проклятых', en:'Shutter Island', year:2010, genre:'Триллер', type:'Фильм'},
-  {title:'Игра в кальмара', en:'Squid Game', year:2021, genre:'Триллер', type:'Сериал'},
-  {title:'Очень странные дела', en:'Stranger Things', year:2016, genre:'Фантастика', type:'Сериал'},
-  {title:'Ведьмак', en:'The Witcher', year:2019, genre:'Фэнтези', type:'Сериал'},
-  {title:'Черное зеркало', en:'Black Mirror', year:2011, genre:'Фантастика', type:'Сериал'},
-  {title:'Друзья', en:'Friends', year:1994, genre:'Комедия', type:'Сериал'},
-  {title:'Офис', en:'The Office', year:2005, genre:'Комедия', type:'Сериал'},
-  {title:'Игра престолов', en:'Game of Thrones', year:2011, genre:'Фэнтези', type:'Сериал'},
-  {title:'Во все тяжкие', en:'Breaking Bad', year:2008, genre:'Драма', type:'Сериал'},
-  {title:'Шерлок', en:'Sherlock', year:2010, genre:'Детектив', type:'Сериал'},
-  {title:'Рик и Морти', en:'Rick and Morty', year:2013, genre:'Анимация', type:'Сериал'},
-  {title:'Корона', en:'The Crown', year:2016, genre:'Драма', type:'Сериал'},
-  {title:'Мандалорец', en:'The Mandalorian', year:2019, genre:'Фантастика', type:'Сериал'},
-  {title:'Миротворец', en:'Peacemaker', year:2022, genre:'Боевик', type:'Сериал'},
-  {title:'Дом дракона', en:'House of the Dragon', year:2022, genre:'Фэнтези', type:'Сериал'},
-  {title:'Эйфория', en:'Euphoria', year:2019, genre:'Драма', type:'Сериал'},
-  {title:'Тьма', en:'Dark', year:2017, genre:'Фантастика', type:'Сериал'},
-  {title:'Бумажный дом', en:'Money Heist', year:2017, genre:'Триллер', type:'Сериал'},
-  {title:'Атака титанов', en:'Attack on Titan', year:2013, genre:'Аниме', type:'Аниме'},
-  {title:'Тетрадь смерти', en:'Death Note', year:2006, genre:'Триллер', type:'Аниме'},
-  {title:'Клинок рассекающий демонов', en:'Demon Slayer', year:2019, genre:'Аниме', type:'Аниме'},
-  {title:'Наруто', en:'Naruto', year:2002, genre:'Аниме', type:'Аниме'},
-  {title:'Ван Пис', en:'One Piece', year:1999, genre:'Аниме', type:'Аниме'},
-  {title:'Моя геройская академия', en:'My Hero Academia', year:2016, genre:'Аниме', type:'Аниме'},
-  {title:'Стальной алхимик', en:'Fullmetal Alchemist', year:2003, genre:'Аниме', type:'Аниме'},
-  {title:'Ковбой Бибоп', en:'Cowboy Bebop', year:1998, genre:'Аниме', type:'Аниме'}
-];
 let lastRandomMovie = null;
-let shownMovies = [];
+
+function movieSourceLabel(source) {
+  if (source === 'tmdb') return 'Каталог: The Movie Database';
+  if (source === 'wikipedia') return 'Каталог: Википедия';
+  return '';
+}
 
 async function randomMovie() {
-  document.getElementById('randomMovieTitle').textContent = 'Загрузка...';
-  document.getElementById('addRandomBtn').style.display = 'none';
+  const titleEl = document.getElementById('randomMovieTitle');
+  const infoEl = document.getElementById('randomMovieInfo');
+  const descEl = document.getElementById('randomMovieDesc');
+  const ratingEl = document.getElementById('movieRating');
+  const posterEl = document.getElementById('randomMoviePoster');
+  const sourceEl = document.getElementById('randomMovieSource');
+  const addBtn = document.getElementById('addRandomBtn');
+  titleEl.textContent = 'Загрузка...';
+  if (infoEl) infoEl.textContent = '';
+  if (descEl) descEl.textContent = '';
+  if (ratingEl) { ratingEl.textContent = ''; ratingEl.style.display = 'none'; }
+  if (sourceEl) sourceEl.textContent = '';
+  if (addBtn) addBtn.style.display = 'none';
+  if (posterEl) { posterEl.style.display = 'none'; posterEl.removeAttribute('src'); }
   try {
     const r = await fetch('/api/random-movie');
     const m = await r.json();
+    if (!r.ok || !m || m.error || !m.title) {
+      lastRandomMovie = null;
+      titleEl.textContent = 'Не удалось получить фильм';
+      if (infoEl) infoEl.textContent = 'Попробуй ещё раз';
+      return;
+    }
     lastRandomMovie = m;
-    document.getElementById('randomMovieTitle').textContent = m.title;
-    document.getElementById('randomMovieInfo').textContent = (m.year || '') + ' · ' + (m.genre || 'Фильм');
-    document.getElementById('randomMovieDesc').textContent = m.desc || '';
-    document.getElementById('movieRating').textContent = m.rating ? m.rating.toFixed(1) : '—';
-    const posterEl = document.getElementById('randomMoviePoster');
-    if (posterEl && m.poster) posterEl.src = m.poster;
-    document.getElementById('addRandomBtn').style.display = 'block';
+    titleEl.textContent = m.title;
+    if (infoEl) infoEl.textContent = [m.year, m.genre || 'Фильм'].filter(Boolean).join(' · ');
+    if (descEl) descEl.textContent = m.desc || '';
+    if (ratingEl) {
+      if (m.rating || m.rating === 0) {
+        ratingEl.textContent = '★ ' + Number(m.rating).toFixed(1);
+        ratingEl.style.display = 'block';
+      }
+    }
+    if (posterEl && m.poster) {
+      posterEl.alt = m.title;
+      posterEl.onerror = () => { posterEl.style.display = 'none'; };
+      posterEl.src = m.poster;
+      posterEl.style.display = 'block';
+    }
+    if (sourceEl) sourceEl.textContent = movieSourceLabel(m.source);
+    if (addBtn) addBtn.style.display = 'block';
   } catch(e) {
-    document.getElementById('randomMovieTitle').textContent = 'Ошибка загрузки';
+    lastRandomMovie = null;
+    titleEl.textContent = 'Ошибка загрузки';
+    if (infoEl) infoEl.textContent = 'Проверь соединение и попробуй ещё раз';
   }
 }
 
@@ -823,21 +805,27 @@ async function fetchMoviePoster(title, type) {
 
 async function addRandomToWish() {
   if (!lastRandomMovie) return;
-  await fetch('/api/wish', {
-    method: 'POST',
-    headers: {'Content-Type':'application/json'},
-    body: JSON.stringify({
-      user_id: userId,
-      title: lastRandomMovie.title,
-      cat: 'посмотреть',
-      description: lastRandomMovie.desc || (lastRandomMovie.year + ' · ' + lastRandomMovie.genre),
-      link: '',
-      photo: lastRandomMovie.poster || ''
-    })
-  });
-  document.getElementById('addRandomBtn').style.display = 'none';
-  document.getElementById('randomMovieTitle').textContent = 'Добавлено!';
-  loadWishes();
+  try {
+    const r = await fetch('/api/wish', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({
+        user_id: userId,
+        title: lastRandomMovie.title,
+        cat: 'посмотреть',
+        description: lastRandomMovie.desc || [lastRandomMovie.year, lastRandomMovie.genre].filter(Boolean).join(' · '),
+        link: lastRandomMovie.link || '',
+        photo: lastRandomMovie.poster || ''
+      })
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok || (d && d.ok === false)) throw new Error('save failed');
+    document.getElementById('addRandomBtn').style.display = 'none';
+    document.getElementById('randomMovieTitle').textContent = 'Добавлено!';
+    loadWishes();
+  } catch (e) {
+    alert('Не удалось добавить фильм');
+  }
 }
 
 function renderWishSubTabs() {
