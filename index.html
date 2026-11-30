@@ -96,6 +96,44 @@ button.quick span{font-size:18px;color:#fda4af}
 .event-widget{text-align:left}
 .event-widget .ev-title{font-family:var(--serif);font-size:28px;font-weight:560;margin-top:6px}
 .event-widget .ev-date{color:var(--muted);font-size:14px;margin-top:6px}
+.mood-board{margin-top:16px;padding:18px 14px 14px;border-radius:28px;border:1px solid var(--line);background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.03))}
+.mood-q{font-family:var(--serif);font-size:30px;font-weight:560;letter-spacing:-.03em}
+.mood-picks{display:flex;gap:8px;margin-top:14px}
+button.mood-pick{flex:1;margin:0;padding:10px 4px 12px;border-radius:18px;background:rgba(255,255,255,.04);border:1px solid var(--line);box-shadow:none;color:var(--text);font-size:13px;font-weight:700;display:flex;flex-direction:column;align-items:center;gap:6px}
+button.mood-pick span{width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:22px;background:rgba(255,255,255,.06)}
+button.mood-pick.on.good{border-color:#4ade80;box-shadow:inset 0 0 0 1px #4ade80}
+button.mood-pick.on.ok{border-color:#fbbf24;box-shadow:inset 0 0 0 1px #fbbf24}
+button.mood-pick.on.bad{border-color:#fb7185;box-shadow:inset 0 0 0 1px #fb7185}
+.mood-partner{text-align:center;color:var(--muted);font-size:14px;margin-top:12px}
+.mood-partner b{color:var(--text);font-weight:650}
+.ahead-head{display:flex;align-items:flex-end;justify-content:space-between;margin:22px 2px 10px}
+.ahead-head .eyebrow{margin:0}
+button.ahead-link{width:auto;margin:0;padding:0 2px 2px;background:transparent;box-shadow:none;color:#fda4af;font-size:14px}
+button.ahead-card{width:100%;margin:0 0 10px;padding:14px;display:flex;align-items:center;gap:12px;text-align:left;background:rgba(255,255,255,.045);border:1px solid var(--line);box-shadow:none;border-radius:22px;color:var(--text);font-weight:650}
+.ahead-ico{width:36px;height:36px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.05);color:#c4b5fd;flex:none;font-size:16px}
+.ahead-card b{display:block;font-size:16px;font-weight:700}
+.ahead-card small{display:block;color:var(--muted);font-weight:500;font-size:13px;margin-top:2px}
+.ahead-when{margin-left:auto;flex:none;border-radius:999px;padding:6px 10px;background:rgba(251,113,133,.14);color:#fda4af;font-size:12px;font-weight:700}
+.ahead-empty{color:var(--muted);text-align:center;padding:18px 12px;border-radius:22px;border:1px dashed var(--line)}
+.shop-add{display:flex;align-items:center;gap:8px;padding:2px 8px 2px 14px;border-radius:18px;border:1px solid var(--line);background:rgba(255,255,255,.04);margin:4px 0 10px}
+.shop-add span{color:#fda4af;font-size:22px;line-height:1}
+.shop-add input{border:none;background:transparent;margin:0;padding:12px 8px;box-shadow:none}
+.shop-add input:focus{border:none;box-shadow:none}
+.shop-chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+.shop-chip{display:inline-flex;align-items:center;gap:4px;padding:8px 8px 8px 12px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.04);font-size:14px;font-weight:650;cursor:pointer}
+.shop-chip i{font-style:normal;opacity:.55;padding:0 4px}
+button.shop-group{width:100%;margin:16px 0 4px;padding:0 2px;background:transparent;border:none;box-shadow:none;border-radius:0;color:var(--muted);display:flex;align-items:center;gap:8px;text-align:left}
+button.shop-group .eyebrow{margin:0}
+.shop-count{min-width:22px;height:22px;padding:0 6px;border-radius:999px;background:rgba(255,255,255,.08);font-size:12px;display:inline-flex;align-items:center;justify-content:center;color:var(--text)}
+.shop-caret{margin-left:auto;font-size:16px}
+.shop-row{display:flex;align-items:center;gap:10px;padding:12px 2px;border-bottom:1px solid var(--line)}
+.shop-row.done{opacity:.45}
+.shop-name{flex:1;min-width:0;font-size:16px;font-weight:700}
+.shop-name small{display:block;color:var(--muted);font-size:12px;font-weight:500;margin-top:2px}
+.shop-row .house-people{margin:0}
+.shop-row .house-people i{margin-left:-6px}
+.shop-row .house-people i:first-child{margin-left:0}
+button.shop-qty{width:32px;height:32px;margin:0;padding:0;border-radius:50%;background:transparent;border:1.5px solid rgba(251,113,133,.75);box-shadow:none;color:#fda4af;font-size:13px;font-weight:700;flex:none}
 h2{font-family:var(--serif);font-size:36px;font-weight:560;margin-bottom:8px;letter-spacing:-.04em;line-height:1}
 .section-head{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:14px}
 .section-head h2{margin:0}
@@ -490,6 +528,21 @@ let houseKind = 'покупки';
 let houseSub = 'продукты';
 let houseWho = 'both';
 let homeItems = [];
+let houseFolded = {};
+let myMood = '';
+let partnerMood = '';
+const MOODS = [
+  {id:'отлично', aliases:['отлично','хорошо'], label:'Отлично', face:'😄', tone:'good'},
+  {id:'норм', aliases:['норм','нормально'], label:'Норм', face:'😌', tone:'ok'},
+  {id:'грустно', aliases:['грустно','плохо'], label:'Грустно', face:'😔', tone:'bad'}
+];
+const SHOP_AISLES = [
+  ['Молочное', ['молок','сыр','йогурт','творог','кефир','сливк','масл']],
+  ['Мясо, птица и рыба', ['курин','куриц','филе','говя','свин','рыб','лосос','тунец','фарш','индей','бекон','сосиск','колбас']],
+  ['Овощи и фрукты', ['банан','яблок','огур','помид','томат','салат','лук','карто','ягод','апельсин','лимон','гриб']],
+  ['Мелочи и продукты', ['кофе','чай','хлеб','яйц','сахар','соль','макарон','рис','круп','шоколад','печень','вода','сок']]
+];
+const RU_MONTHS = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
 
 function setHouseKind(kind) {
   houseKind = kind;
@@ -550,8 +603,12 @@ function renderHouse() {
   if (!partner) list = list.filter(item => String(item.user_id) === String(userId));
   if (houseKind === 'покупки') list = list.filter(item => (item.sub || 'продукты') === houseSub);
   list.sort((a, b) => Number(a.done) - Number(b.done) || b.id - a.id);
+  if (houseKind === 'покупки') {
+    renderShop(box, list);
+    return;
+  }
   if (!list.length) {
-    const empty = {покупки:'Список пуст. Добавь, что нужно купить.', дела:'Дел пока нет.', рецепты:'Рецептов пока нет.'}[houseKind];
+    const empty = {дела:'Дел пока нет.', рецепты:'Рецептов пока нет.'}[houseKind];
     box.innerHTML = `<div class="wish-item" style="text-align:center;opacity:.5">${empty}</div>`;
     return;
   }
@@ -570,6 +627,94 @@ function renderHouse() {
   const open = list.filter(item => !item.done);
   const done = list.filter(item => item.done);
   box.innerHTML = open.map(card).join('') + (done.length ? '<div class="house-done">Готово</div>' : '') + done.map(card).join('');
+}
+function shopAisle(title) {
+  const text = String(title || '').toLowerCase();
+  const found = SHOP_AISLES.find(([, words]) => words.some(word => text.includes(word)));
+  return found ? found[0] : 'Разное';
+}
+function shopRecent() {
+  try { return JSON.parse(localStorage.getItem('shopRecent') || '[]'); } catch (e) { return []; }
+}
+function rememberShop(title) {
+  const next = [title, ...shopRecent().filter(item => item.toLowerCase() !== title.toLowerCase())].slice(0, 8);
+  try { localStorage.setItem('shopRecent', JSON.stringify(next)); } catch (e) {}
+}
+function forgetShop(title) {
+  try { localStorage.setItem('shopRecent', JSON.stringify(shopRecent().filter(item => item !== title))); } catch (e) {}
+}
+function shopRow(item) {
+  const qty = Number(item.qty) || 1;
+  const letters = houseLetters(item.assignee).map(letter => `<i>${esc(letter)}</i>`).join('');
+  return `<div class="shop-row ${item.done ? 'done' : ''}">
+    <div class="house-check" data-house-action="toggle" data-id="${item.id}">${item.done ? '✓' : ''}</div>
+    <div class="shop-name">${esc(item.title)}</div>
+    <button type="button" class="shop-qty" data-house-action="qty" data-id="${item.id}">${qty > 1 ? qty : '#'}</button>
+    <span class="house-people">${letters}</span>
+    <button type="button" class="house-x" data-house-action="delete" data-id="${item.id}">×</button>
+  </div>`;
+}
+function renderShop(box, list) {
+  const open = list.filter(item => !item.done);
+  const done = list.filter(item => item.done);
+  const openKeys = new Set(open.map(item => item.title.toLowerCase()));
+  const chips = shopRecent().filter(title => !openKeys.has(title.toLowerCase()));
+  const placeholder = houseSub === 'другие' ? 'Добавить лампочки, батарейки...' : 'Добавить молоко, сыр, фрукты...';
+  let html = `<form class="shop-add" onsubmit="return addShopQuick(event)">
+      <span>+</span>
+      <input id="shopQuick" placeholder="${placeholder}" autocomplete="off">
+    </form>`;
+  if (chips.length) {
+    html += `<div class="shop-chips">${chips.map(title => `<span class="shop-chip" data-shop-add="${esc(title)}">+ ${esc(title)} <i data-shop-forget="${esc(title)}">×</i></span>`).join('')}</div>`;
+  }
+  const groups = new Map();
+  open.forEach(item => {
+    const name = houseSub === 'продукты' ? shopAisle(item.title) : (item.place || 'Список');
+    if (!groups.has(name)) groups.set(name, []);
+    groups.get(name).push(item);
+  });
+  const names = houseSub === 'продукты'
+    ? [...SHOP_AISLES.map(row => row[0]), 'Разное'].filter(name => groups.has(name))
+    : [...groups.keys()];
+  if (!open.length) html += `<div class="wish-item" style="text-align:center;opacity:.5">Список пуст. Напиши, что купить.</div>`;
+  names.forEach(name => {
+    const rows = groups.get(name);
+    const key = houseSub + ':' + name;
+    const folded = !!houseFolded[key];
+    html += `<button type="button" class="shop-group" data-shop-fold="${esc(key)}">
+        <span class="eyebrow">${esc(name)}</span>
+        <span class="shop-count">${rows.length}</span>
+        <span class="shop-caret">${folded ? '›' : '⌄'}</span>
+      </button>`;
+    if (!folded) html += rows.map(shopRow).join('');
+  });
+  if (done.length) html += `<div class="house-done">Готово</div>` + done.map(shopRow).join('');
+  box.innerHTML = html;
+}
+async function addShopTitles(titles) {
+  const who = partner ? 'both' : 'me';
+  for (const title of titles) {
+    const response = await fetch('/api/home', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({user_id: userId, kind: 'покупки', sub: houseSub, title, place: '', note: '', who})
+    });
+    if (!response.ok) throw new Error('save');
+    rememberShop(title);
+  }
+  await loadHouse();
+}
+async function addShopQuick(event) {
+  event.preventDefault();
+  const input = document.getElementById('shopQuick');
+  const titles = input.value.split(/[,;\n]/).map(part => part.trim()).filter(Boolean);
+  if (!titles.length) return false;
+  try {
+    await addShopTitles(titles);
+  } catch (e) {
+    alert('Не удалось сохранить');
+  }
+  return false;
 }
 function openHouseModal() {
   const titles = {покупки:'Новая покупка', дела:'Новое дело', рецепты:'Новый рецепт'};
@@ -879,30 +1024,41 @@ function updateHome() {
       </div>`;
     }
     
-    html += `<div class="mood-widget" id="moodWidget" onclick="openMoodModal()">
-      <div class="widget-label">Настроение партнёра</div>
-      <div class="mood-value" id="partnerMood">...</div>
-    </div>`;
   }
-  
-  const upcoming = allEvents.filter(e => e.date >= new Date().toISOString().slice(0,10)).sort((a,b) => a.date.localeCompare(b.date));
+
+  const picked = moodOf(myMood);
+  html += `<div class="mood-board">
+      <div class="mood-q">Как ты сегодня?</div>
+      <div class="mood-picks">
+        ${MOODS.map(item => `<button type="button" class="mood-pick ${item.tone}${picked && picked.id === item.id ? ' on' : ''}" data-mood="${item.id}" onclick="setMyMood('${item.id}')"><span>${item.face}</span>${item.label}</button>`).join('')}
+      </div>
+      ${partner ? `<div class="mood-partner" id="partnerMoodLine"></div>` : ''}
+    </div>`;
+
+  const upcoming = allEvents
+    .map(event => ({...event, days: daysUntil(event.date)}))
+    .filter(event => event.days >= 0)
+    .sort((a, b) => a.days - b.days || a.title.localeCompare(b.title))
+    .slice(0, 5);
+  html += `<div class="ahead-head"><div class="eyebrow">Что впереди</div><button type="button" class="ahead-link" onclick="show('calendar')">Календарь</button></div>`;
   if (upcoming.length) {
-    const ev = upcoming[0];
-    html += `<div class="event-widget" onclick="openNearestEvent()">
-      <div class="ev-label">Ближайшее событие</div>
-      <div class="ev-title">${ev.title}</div>
-      <div class="ev-date">${ev.date}</div>
-    </div>`;
+    html += upcoming.map(event => `<button type="button" class="ahead-card" data-ahead="1" data-date="${esc(event.date)}" data-title="${esc(event.title)}">
+        <span class="ahead-ico">▦</span>
+        <span><b>${esc(event.title)}</b><small>${esc(aheadNote(event))}</small></span>
+        <span class="ahead-when">${whenLabel(event.days)}</span>
+      </button>`).join('');
   } else if (!partner) {
-    html += `<div class="event-widget" onclick="show('wishlist')">
-      <div class="ev-label">сегодня</div>
-      <div class="ev-title">Фильм на вечер</div>
-      <div class="ev-date">Открой виш-лист и пусть решает случай</div>
-    </div>`;
+    html += `<button type="button" class="ahead-card" onclick="show('wishlist')">
+        <span class="ahead-ico">★</span>
+        <span><b>Фильм на вечер</b><small>Открой виш-лист и пусть решает случай</small></span>
+      </button>`;
+  } else {
+    html += `<div class="ahead-empty">Пока пусто. Новое событие живёт в календаре.</div>`;
   }
-  
+
   box.innerHTML = html;
-  if (partner) loadPartnerMood();
+  paintMood();
+  loadMoods();
 }
 
 function checkMoodTime() {
@@ -945,27 +1101,74 @@ function closeMoodModal(e) {
   const m = document.getElementById('moodModal');
   if (m && (!e || e.target.id === 'moodModal')) { m.classList.remove('show'); m.style.display = 'none'; }
 }
-async function setMyMood(mood) {
-  await fetch('/api/mood', {
-    method: 'POST',
-    headers: {'Content-Type':'application/json'},
-    body: JSON.stringify({user_id: userId, mood, date: new Date().toISOString().slice(0,10)})
+function moodOf(value) {
+  const key = String(value || '').toLowerCase();
+  return MOODS.find(item => item.aliases.includes(key)) || null;
+}
+function daysUntil(dateStr) {
+  const [year, month, day] = String(dateStr || '').split('-').map(Number);
+  if (!year || !month || !day) return -1;
+  const target = new Date(year, month - 1, day);
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.round((target - today) / 86400000);
+}
+function whenLabel(days) {
+  if (days <= 0) return 'сегодня';
+  if (days === 1) return 'завтра';
+  return 'через ' + days + ' дн.';
+}
+function aheadNote(event) {
+  const [year, month, day] = String(event.date || '').split('-').map(Number);
+  const date = day && month ? `${day} ${RU_MONTHS[month - 1]}` : event.date;
+  const description = (event.description || '').trim();
+  return description ? `${description} · ${date}` : date;
+}
+function paintMood() {
+  const picked = moodOf(myMood);
+  document.querySelectorAll('.mood-pick').forEach(button => {
+    button.classList.toggle('on', !!(picked && button.dataset.mood === picked.id));
   });
+  const line = document.getElementById('partnerMoodLine');
+  if (!line) return;
+  const mood = moodOf(partnerMood);
+  line.innerHTML = mood ? `Партнёр сейчас: <b>${mood.face} ${esc(mood.label)}</b>` : 'Партнёр сейчас: <b>ещё не выбрал</b>';
+}
+async function setMyMood(mood) {
+  myMood = mood;
+  paintMood();
   closeMoodModal();
-  if (tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
-  setTimeout(loadPartnerMood, 300);
-}
-
-async function loadPartnerMood() {
-  if (!partner) return;
   try {
-    const r = await fetch('/api/mood?user_id=' + userId);
-    const d = await r.json();
-    const el = document.getElementById('partnerMood');
-    if (el) el.textContent = d.mood ? d.mood.charAt(0).toUpperCase() + d.mood.slice(1) : 'Не указано';
-  } catch(e) {}
+    await fetch('/api/mood', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({user_id: userId, mood, date: new Date().toISOString().slice(0,10)})
+    });
+    if (tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
+  } catch (e) {}
+}
+async function loadMoods() {
+  if (!userId) return;
+  try {
+    const response = await fetch('/api/mood?user_id=' + userId);
+    const data = await response.json();
+    myMood = data.mine || '';
+    partnerMood = data.partner || data.mood || '';
+    paintMood();
+  } catch (e) {}
 }
 
+function openAhead(date, title) {
+  show('calendar');
+  setTimeout(() => {
+    onDateClick(date);
+    setTimeout(() => {
+      const events = allEvents.filter(item => item.date === date);
+      const index = events.findIndex(item => item.title === title);
+      if (index >= 0) showEventDetailByDate(date, index);
+    }, 80);
+  }, 80);
+}
 function openNearestEvent() {
   const upcoming = allEvents.filter(e => e.date >= new Date().toISOString().slice(0,10)).sort((a,b) => a.date.localeCompare(b.date));
   if (!upcoming.length) return;
@@ -1609,7 +1812,32 @@ function closeFilters(e) {
     m.style.display = 'none';
   }
 }
+document.getElementById('homeWidgets').addEventListener('click', (event) => {
+  const card = event.target.closest('[data-ahead]');
+  if (!card) return;
+  openAhead(card.dataset.date, card.dataset.title);
+});
 document.getElementById('houseList').addEventListener('click', async (event) => {
+  const fold = event.target.closest('[data-shop-fold]');
+  if (fold) {
+    const key = fold.dataset.shopFold;
+    houseFolded[key] = !houseFolded[key];
+    renderHouse();
+    return;
+  }
+  const forget = event.target.closest('[data-shop-forget]');
+  if (forget) {
+    event.stopPropagation();
+    forgetShop(forget.dataset.shopForget);
+    renderHouse();
+    return;
+  }
+  const chip = event.target.closest('[data-shop-add]');
+  if (chip) {
+    try { await addShopTitles([chip.dataset.shopAdd]); }
+    catch (e) { alert('Не удалось сохранить'); }
+    return;
+  }
   const el = event.target.closest('[data-house-action]');
   if (!el) return;
   const id = Number(el.dataset.id);
@@ -1621,6 +1849,13 @@ document.getElementById('houseList').addEventListener('click', async (event) => 
       method: 'POST',
       headers: {'Content-Type':'application/json'},
       body: JSON.stringify({user_id: userId, id})
+    });
+  } else if (el.dataset.houseAction === 'qty') {
+    const next = (Number(item.qty) || 1) % 9 + 1;
+    await fetch('/api/home/qty', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({user_id: userId, id, qty: next})
     });
   } else {
     await fetch('/api/home/done', {
