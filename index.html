@@ -248,8 +248,16 @@ button.house-x{width:32px;height:32px;margin:0;padding:0;border-radius:12px;back
 .wish-tab{padding:10px 8px;border-radius:14px;background:transparent;font-size:13px;cursor:pointer;font-weight:700;display:inline-block;white-space:nowrap}
 .segment .wish-tab{flex:1;text-align:center}
 .wish-tab.active{background:linear-gradient(135deg,var(--accent),var(--accent-2));color:#fff}
-#wishSubTabs .wish-tab{background:rgba(255,255,255,.04);border:1px solid var(--line);padding:10px 14px}
-#wishSubTabs .wish-tab.active{border-color:transparent}
+#wishSubTabs .wish-tab{color:var(--text);background:rgba(255,255,255,.08);border:1px solid var(--line);padding:10px 14px}
+#wishSubTabs .wish-tab.active{background:linear-gradient(135deg,var(--accent),var(--accent-2));color:#fff;border-color:transparent}
+html[data-theme="paper"] #wishSubTabs .wish-tab{background:#fff;color:#1c1420}
+html[data-theme="paper"] #wishSubTabs .wish-tab.active{background:linear-gradient(135deg,var(--accent),var(--accent-2));color:#fff}
+#watchTools{display:none;justify-content:flex-end;margin:0 0 10px}
+button.wish-filter{width:44px;height:44px;margin:0;padding:0;border-radius:14px;background:rgba(255,255,255,.05);border:1px solid var(--line);box-shadow:none;color:var(--text);display:flex;align-items:center;justify-content:center}
+button.wish-filter.on{border-color:var(--accent);color:var(--accent)}
+html[data-theme="paper"] button.wish-filter{background:#fff;color:#1c1420}
+.year-readout{font-family:var(--serif);font-size:28px;margin:4px 0 8px}
+.year-range input[type=range]{margin:0 0 8px;padding:0}
 .wish-item{background:rgba(255,255,255,.04);border-radius:22px;padding:12px;margin-bottom:10px;border:1px solid var(--line)}
 .wish-item img{border-radius:16px !important;height:120px !important}
 .code-card{margin:18px 0;padding:22px;text-align:center;border-radius:28px;border:1px solid var(--line);background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.02))}
@@ -380,7 +388,7 @@ select[style*="2a2a2e"]{background:rgba(255,255,255,.04) !important;border:1px s
         <div class="eyebrow">вместе</div>
         <h2>Виш-лист</h2>
       </div>
-      <div class="add-fab" onclick="openWishModal()">+</div>
+      <div class="add-fab" id="wishAdd" onclick="openWishModal()">+</div>
     </div>
     <div class="segment">
       <div class="wish-tab active" onclick="setWishTab('подарки')" style="flex:1;text-align:center">🎁 Подарки</div>
@@ -388,6 +396,11 @@ select[style*="2a2a2e"]{background:rgba(255,255,255,.04) !important;border:1px s
       <div class="wish-tab" onclick="setWishTab('мечты')" style="flex:1;text-align:center">✨ Мечты</div>
     </div>
     <div id="wishSubTabs" style="display:flex;gap:8px;margin-bottom:16px"></div>
+    <div id="watchTools">
+      <button type="button" id="watchFilterBtn" class="wish-filter" onclick="openWatchFilter()" aria-label="Фильтр">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5h16l-6 7v6l-4 2v-8z"/></svg>
+      </button>
+    </div>
     <div id="watchRandom" class="movie-card" style="display:none">
       <div class="movie-poster">
         <img data-field="poster" alt="">
@@ -474,6 +487,24 @@ select[style*="2a2a2e"]{background:rgba(255,255,255,.04) !important;border:1px s
     <textarea id="wishDesc" placeholder="Описание" rows="2"></textarea>
     <input type="file" id="wishPhoto" accept="image/*" style="padding:12px">
     <button onclick="saveWish()">Добавить</button>
+  </div>
+</div>
+<div class="modal" id="watchFilterModal" onclick="closeWatchFilter(event)">
+  <div class="modal-content" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <div class="modal-title">Фильтр</div>
+      <div class="close-modal" onclick="closeWatchFilter()">×</div>
+    </div>
+    <div class="eyebrow">Жанр</div>
+    <div class="cats" id="watchGenreChoices"></div>
+    <div class="eyebrow" style="margin-top:16px">Год выхода</div>
+    <div class="year-readout" id="watchYearReadout"></div>
+    <div class="year-range">
+      <input type="range" id="watchYearFrom" min="1950" max="2026" oninput="onWatchYear('from', this.value)">
+      <input type="range" id="watchYearTo" min="1950" max="2026" oninput="onWatchYear('to', this.value)">
+    </div>
+    <button type="button" onclick="applyWatchFilter()">Показать</button>
+    <button type="button" class="ghost" onclick="resetWatchFilter()">Сбросить</button>
   </div>
 </div>
 <div class="modal" id="moodModal" onclick="closeMoodModal(event)">
@@ -1353,7 +1384,7 @@ function openNearestEvent() {
   }, 100);
 }
 async function init() {
-  ['planModal','remindModal','eventsModal','eventDetailModal','filtersModal','moodModal','wishModal','wishDetailModal','houseModal'].forEach(id => {
+  ['planModal','remindModal','eventsModal','eventDetailModal','filtersModal','moodModal','wishModal','wishDetailModal','houseModal','watchFilterModal'].forEach(id => {
     const el = document.getElementById(id);
     if (el) { el.classList.remove('show'); el.style.display = 'none'; }
   });
@@ -1425,6 +1456,12 @@ async function addEvent() {
 let wishItems = [];
 let wishTab = 'подарки';
 let wishOwner = 'me';
+const WATCH_YEAR_MIN = 1950;
+const WATCH_YEAR_MAX = new Date().getFullYear();
+const WATCH_GENRES = ['боевик','приключения','мультфильм','комедия','криминал','документальный','драма','семейный','фэнтези','история','ужасы','музыка','детектив','мелодрама','фантастика','триллер','военный','вестерн'];
+let watchGenrePick = [];
+let watchYearFrom = WATCH_YEAR_MIN;
+let watchYearTo = WATCH_YEAR_MAX;
 
 async function loadWishes() {
   try {
@@ -1437,14 +1474,55 @@ async function loadWishes() {
 
 function setWishTab(tab) {
   wishTab = tab;
-  document.querySelectorAll('.wish-tab').forEach((el, i) => {
+  document.querySelectorAll('#wishlist > .segment > .wish-tab').forEach((el, i) => {
     const tabs = ['подарки','посмотреть','мечты'];
     el.classList.toggle('active', tabs[i] === tab);
   });
-  const randomBox = document.getElementById('watchRandom');
-  if (randomBox) randomBox.style.display = tab === 'посмотреть' ? 'block' : 'none';
+  syncWishChrome();
   renderWishSubTabs();
   renderWishlist();
+}
+function watchSaveLabel() {
+  return partner ? '✓ Будем смотреть' : '✓ Буду смотреть';
+}
+function syncWatchLabels() {
+  document.querySelectorAll('.movie-actions [data-action="save"]').forEach((btn) => {
+    btn.textContent = watchSaveLabel();
+  });
+}
+function watchFilterActive() {
+  return watchGenrePick.length > 0 || watchYearFrom > WATCH_YEAR_MIN || watchYearTo < WATCH_YEAR_MAX;
+}
+function syncWishChrome() {
+  const add = document.getElementById('wishAdd');
+  if (add) add.style.display = (wishTab === 'подарки' && wishOwner === 'partner') ? 'none' : '';
+  const tools = document.getElementById('watchTools');
+  if (tools) tools.style.display = wishTab === 'посмотреть' ? 'flex' : 'none';
+  const randomBox = document.getElementById('watchRandom');
+  if (randomBox) randomBox.style.display = wishTab === 'посмотреть' ? 'block' : 'none';
+  const filterBtn = document.getElementById('watchFilterBtn');
+  if (filterBtn) filterBtn.classList.toggle('on', watchFilterActive());
+  syncWatchLabels();
+}
+function wishYear(item) {
+  const raw = String(item.year || '').trim();
+  if (/^(19|20)\d{2}$/.test(raw)) return Number(raw);
+  return null;
+}
+function wishGenres(item) {
+  return String(item.genre || '').split(',').map(part => part.trim().toLowerCase()).filter(Boolean);
+}
+function wishMatchesWatchFilter(item) {
+  if (watchGenrePick.length) {
+    const genres = wishGenres(item);
+    if (!watchGenrePick.some(genre => genres.includes(genre))) return false;
+  }
+  const narrowed = watchYearFrom > WATCH_YEAR_MIN || watchYearTo < WATCH_YEAR_MAX;
+  if (narrowed) {
+    const year = wishYear(item);
+    if (!year || year < watchYearFrom || year > watchYearTo) return false;
+  }
+  return true;
 }
 
 let lastRandomMovie = null;
@@ -1498,7 +1576,10 @@ function applyMovieCard(card, movie, status) {
       poster.style.display = 'none';
     }
   }
-  card.querySelectorAll('[data-action="save"]').forEach((btn) => btn.classList.toggle('active', status === 'будем смотреть'));
+  card.querySelectorAll('[data-action="save"]').forEach((btn) => {
+    btn.textContent = watchSaveLabel();
+    btn.classList.toggle('active', status === 'будем смотреть');
+  });
   card.querySelectorAll('[data-action="watched"]').forEach((btn) => btn.classList.toggle('active', status === 'просмотрено'));
   const del = card.querySelector('[data-action="delete"]');
   if (del) del.style.display = detailSaved && String(detailSaved.user_id) === String(userId) ? 'block' : 'none';
@@ -1575,7 +1656,9 @@ async function saveMovie(movie, status) {
           cat: 'посмотреть',
           description: movie.desc || [movie.year, movie.genre].filter(Boolean).join(' · '),
           link: movie.link || '',
-          photo: movie.poster || ''
+          photo: movie.poster || '',
+          year: movie.year || '',
+          genre: movie.genre || ''
         })
       });
       const d = await r.json().catch(() => ({}));
@@ -1610,17 +1693,25 @@ function renderWishSubTabs() {
 function setWishOwner(owner) {
   wishOwner = owner;
   renderWishSubTabs();
+  syncWishChrome();
   renderWishlist();
+}
+
+function visibleWishes() {
+  let list = wishItems.filter(w => w.cat === wishTab && (w.status || 'будем смотреть') !== 'просмотрено');
+  if (!partner) list = list.filter(w => String(w.user_id) === String(userId));
+  if (wishTab === 'подарки') {
+    list = list.filter(w => wishOwner === 'me' ? String(w.user_id) === String(userId) : String(w.user_id) !== String(userId));
+  }
+  if (wishTab === 'посмотреть') list = list.filter(wishMatchesWatchFilter);
+  return list;
 }
 
 function renderWishlist() {
   const box = document.getElementById('wishList');
   if (!box) return;
-  let list = wishItems.filter(w => w.cat === wishTab && (w.status || 'будем смотреть') !== 'просмотрено');
-  if (!partner) list = list.filter(w => String(w.user_id) === String(userId));
-  if (wishTab === 'подарки') {
-    list = list.filter(w => wishOwner === 'me' ? w.user_id == userId : w.user_id != userId);
-  }
+  syncWishChrome();
+  const list = visibleWishes();
   if (!list.length) {
     box.innerHTML = '<div class="wish-item" style="text-align:center;opacity:.5">Пока пусто</div>';
   } else {
@@ -1642,7 +1733,7 @@ function renderWatched() {
   const section = document.getElementById('watchedSection');
   const list = document.getElementById('watchedList');
   if (!section || !list) return;
-  const watched = wishItems.filter(w => w.cat === 'посмотреть' && w.status === 'просмотрено' && (partner || String(w.user_id) === String(userId)));
+  const watched = wishItems.filter(w => w.cat === 'посмотреть' && w.status === 'просмотрено' && (partner || String(w.user_id) === String(userId)) && wishMatchesWatchFilter(w));
   if (!watched.length) { section.style.display = 'none'; return; }
   section.style.display = 'block';
   list.innerHTML = `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${watched.map(w => `
@@ -1667,8 +1758,7 @@ function wishFromMovie(movie, saved) {
 }
 
 function openWishDetail(idx) {
-  const filtered = wishItems.filter(w => w.cat === wishTab);
-  const list = wishTab === 'подарки' ? filtered.filter(w => wishOwner === 'me' ? String(w.user_id) === String(userId) : String(w.user_id) !== String(userId)) : filtered;
+  const list = visibleWishes();
   const w = list[idx];
   if (!w) return;
   window.currentWish = w;
@@ -1770,18 +1860,76 @@ function copyWishLink() {
 }
 
 async function deleteWish() {
-  if (!window.currentWish) return;
+  if (!window.currentWish || String(window.currentWish.user_id) !== String(userId)) return;
   if (!confirm('Удалить этот элемент?')) return;
-  await fetch('/api/wish/delete', {
+  const response = await fetch('/api/wish/delete', {
     method: 'POST',
     headers: {'Content-Type':'application/json'},
     body: JSON.stringify({user_id: userId, title: window.currentWish.title})
   });
+  if (!response.ok) return alert('Не удалось удалить');
+  window.currentWish = null;
   closeWishDetail();
-  loadWishes();
+  await loadWishes();
+}
+
+function genreTitle(genre) {
+  return genre.charAt(0).toUpperCase() + genre.slice(1);
+}
+function paintWatchYears() {
+  const from = document.getElementById('watchYearFrom');
+  const to = document.getElementById('watchYearTo');
+  const readout = document.getElementById('watchYearReadout');
+  if (from) { from.min = WATCH_YEAR_MIN; from.max = WATCH_YEAR_MAX; from.value = watchYearFrom; }
+  if (to) { to.min = WATCH_YEAR_MIN; to.max = WATCH_YEAR_MAX; to.value = watchYearTo; }
+  if (readout) readout.textContent = watchYearFrom + ' — ' + watchYearTo;
+}
+function renderWatchGenres() {
+  const box = document.getElementById('watchGenreChoices');
+  if (!box) return;
+  const extra = wishItems
+    .filter(item => item.cat === 'посмотреть')
+    .flatMap(wishGenres)
+    .filter(genre => !WATCH_GENRES.includes(genre));
+  const genres = WATCH_GENRES.concat([...new Set(extra)]);
+  box.innerHTML = genres.map(genre => `<div class="cat ${watchGenrePick.includes(genre) ? 'active' : ''}" onclick="toggleWatchGenre('${genre}')">${genreTitle(genre)}</div>`).join('');
+}
+function toggleWatchGenre(genre) {
+  watchGenrePick = watchGenrePick.includes(genre) ? watchGenrePick.filter(item => item !== genre) : watchGenrePick.concat(genre);
+  renderWatchGenres();
+}
+function onWatchYear(which, value) {
+  const year = Number(value);
+  if (which === 'from') watchYearFrom = Math.min(year, watchYearTo);
+  else watchYearTo = Math.max(year, watchYearFrom);
+  paintWatchYears();
+}
+function openWatchFilter() {
+  paintWatchYears();
+  renderWatchGenres();
+  const modal = document.getElementById('watchFilterModal');
+  if (modal) { modal.style.display = 'flex'; modal.classList.add('show'); }
+}
+function closeWatchFilter(event) {
+  if (event && event.target.id !== 'watchFilterModal') return;
+  const modal = document.getElementById('watchFilterModal');
+  if (modal) { modal.classList.remove('show'); modal.style.display = 'none'; }
+}
+function applyWatchFilter() {
+  closeWatchFilter();
+  renderWishlist();
+}
+function resetWatchFilter() {
+  watchGenrePick = [];
+  watchYearFrom = WATCH_YEAR_MIN;
+  watchYearTo = WATCH_YEAR_MAX;
+  paintWatchYears();
+  renderWatchGenres();
+  renderWishlist();
 }
 
 function openWishModal() {
+  if (wishTab === 'подарки' && wishOwner === 'partner') return;
   const m = document.getElementById('wishModal');
   const titleEl = document.querySelector('#wishModal .modal-title');
   const titles = {подарки:'Добавить подарок', посмотреть:'Добавить фильм/сериал', мечты:'Добавить мечту'};
@@ -1793,6 +1941,7 @@ function closeWishModal(e) {
   if (m && (!e || e.target.id === 'wishModal')) { m.classList.remove('show'); m.style.display = 'none'; }
 }
 async function saveWish() {
+  if (wishTab === 'подарки' && wishOwner === 'partner') return;
   const title = document.getElementById('wishTitle').value.trim();
   if (!title) return alert('Введи название');
   const link = document.getElementById('wishLink').value.trim();

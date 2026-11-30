@@ -54,6 +54,8 @@ async def init_db():
             await conn.execute("ALTER TABLE wishlist ADD COLUMN IF NOT EXISTS status TEXT DEFAULT 'будем смотреть'")
         except:
             pass
+        await conn.execute("ALTER TABLE wishlist ADD COLUMN IF NOT EXISTS year TEXT")
+        await conn.execute("ALTER TABLE wishlist ADD COLUMN IF NOT EXISTS genre TEXT")
         await conn.execute("""
             CREATE TABLE IF NOT EXISTS moods (
                 user_id BIGINT PRIMARY KEY,
@@ -251,24 +253,28 @@ async def add_reminder(event_title: str, event_date: str, remind_at: str, user_i
         """, event_title, event_date, remind_at, user_id, partner_id, target, text)
     return True
 
-async def add_wish(user_id: int, title: str, cat: str, description: str = "", link: str = "", photo: str = ""):
+async def add_wish(user_id: int, title: str, cat: str, description: str = "", link: str = "", photo: str = "", year: str = "", genre: str = ""):
     partner = await get_partner_info(user_id)
     partner_id = partner["user_id"] if partner else None
+    year = (year or "").strip()[:4]
+    genre = (genre or "").strip()[:80]
     async with pool.acquire() as conn:
         await conn.execute("""
-            INSERT INTO wishlist (user_id, partner_id, title, cat, description, link, photo, created_at)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-        """, user_id, partner_id, title, cat, description, link, photo, datetime.now().isoformat())
+            INSERT INTO wishlist (user_id, partner_id, title, cat, description, link, photo, created_at, year, genre)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+        """, user_id, partner_id, title, cat, description, link, photo, datetime.now().isoformat(), year, genre)
     return True
 
 async def get_wishes(user_id: int):
     async with pool.acquire() as conn:
         rows = await conn.fetch("""
-            SELECT user_id, title, cat, description, link, photo, COALESCE(status, 'будем смотреть') as status FROM wishlist
+            SELECT user_id, title, cat, description, link, photo, COALESCE(status, 'будем смотреть') as status,
+                   COALESCE(year, '') as year, COALESCE(genre, '') as genre
+            FROM wishlist
             WHERE """ + _visible_clause() + """
             ORDER BY id DESC
         """, user_id)
-        return [(r["user_id"], r["title"], r["cat"], r["description"], r["link"], r["photo"], r["status"]) for r in rows]
+        return [(r["user_id"], r["title"], r["cat"], r["description"], r["link"], r["photo"], r["status"], r["year"], r["genre"]) for r in rows]
 
 async def set_wish_status(user_id: int, title: str, status: str):
     async with pool.acquire() as conn:
@@ -276,10 +282,12 @@ async def set_wish_status(user_id: int, title: str, status: str):
             UPDATE wishlist SET status = $1 WHERE user_id = $2 AND title = $3
         """, status, user_id, title)
     return True
+
+async def delete_wish(user_id: int, title: str):
     async with pool.acquire() as conn:
         await conn.execute("""
             DELETE FROM wishlist WHERE user_id = $1 AND title = $2
-        """, user_id, title)
+        """, int(user_id), title)
     return True
 
 async def add_date(user_id: int, title: str, cat: str, description: str = "", link: str = "", photo: str = ""):
