@@ -387,6 +387,11 @@ async def api_set_wish_status(request):
     await db.set_wish_status(data.get("user_id"), data.get("title"), data.get("status"))
     return web.json_response({"ok": True})
 
+async def api_set_wish_facts(request):
+    data = await request.json()
+    await db.set_wish_facts(data.get("user_id"), data.get("title") or "", data.get("year") or "", data.get("genre") or "")
+    return web.json_response({"ok": True})
+
 async def api_delete_wish(request):
     data = await request.json()
     await db.delete_wish(data.get("user_id"), data.get("title"))
@@ -791,6 +796,7 @@ async def start_web_server():
     app.router.add_post("/api/event/delete", api_delete_event)
     app.router.add_post("/api/reminder", api_add_reminder)
     app.router.add_post("/api/wish/status", api_set_wish_status)
+    app.router.add_post("/api/wish/facts", api_set_wish_facts)
     app.router.add_post("/api/wish/delete", api_delete_wish)
     app.router.add_post("/api/wish", api_add_wish)
     app.router.add_get("/api/wishes", api_get_wishes)
