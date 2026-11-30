@@ -488,18 +488,229 @@ async def api_movie_poster(request):
         print("TMDB poster error:", _redact(e))
     return web.json_response({"poster": None})
 
+# Public catalogs, no key. Filters map onto their query params.
+# Activities: https://www.boredapi.com/api/activity?type=
+# Recipes:    https://www.themealdb.com/api/json/v1/1/random.php
+DATE_FILTERS = {
+    "общение": ["social"],
+    "отдых": ["relaxation"],
+    "еда": ["meal"],
+    "актив": ["recreational"],
+    "творчество": ["diy", "music"],
+    "all": ["social", "relaxation", "recreational", "diy", "music", "meal"],
+}
+DATE_CAT_BY_TYPE = {
+    "social": "общение",
+    "relaxation": "отдых",
+    "recreational": "актив",
+    "diy": "творчество",
+    "music": "творчество",
+    "cooking": "еда",
+    "meal": "еда",
+}
+_RU_CACHE = {}
+
+
+async def _to_ru(session, text):
+    text = (text or "").strip()
+    if not text:
+        return ""
+    if re.search(r"[А-Яа-яЁё]", text):
+        return text
+    cached = _RU_CACHE.get(text)
+    if cached:
+        return cached
+    try:
+        async with session.get(
+            "https://api.mymemory.translated.net/get",
+            params={"q": text[:400], "langpair": "en|ru"},
+            timeout=aiohttp.ClientTimeout(total=8),
+        ) as resp:
+            if resp.status != 200:
+                return text
+            data = await resp.json(content_type=None)
+        translated = ((data.get("responseData") or {}).get("translatedText") or "").strip()
+        if not translated or "MYMEMORY WARNING" in translated.upper():
+            return text
+        _RU_CACHE[text] = translated
+        return translated
+    except Exception as e:
+        print("translate error:", _redact(e))
+        return text
+
+
+def _date_price_label(price):
+    try:
+        price = float(price)
+    except (TypeError, ValueError):
+        price = 0
+    if price <= 0:
+        return "бесплатно"
+    if price < 0.4:
+        return "недорого"
+    return "нужен бюджет"
+
+
+def _date_people_label(participants):
+    try:
+        count = int(participants)
+    except (TypeError, ValueError):
+        count = 1
+    if count <= 2:
+        return "на двоих"
+    return f"компания до {count}"
+
+
+async def _bored_idea(session, kind):
+    async with session.get(
+        "https://www.boredapi.com/api/activity",
+        params={"type": kind},
+        timeout=aiohttp.ClientTimeout(total=10),
+    ) as resp:
+        if resp.status != 200:
+            return None
+        data = await resp.json(content_type=None)
+    activity = (data.get("activity") or "").strip()
+    if not activity or data.get("type") != kind:
+        return None
+    try:
+        if int(data.get("participants") or 1) > 4:
+            return None
+    except (TypeError, ValueError):
+        pass
+    return {
+        "ok": True,
+        "title": await _to_ru(session, activity),
+        "type": kind,
+        "description": " · ".join([
+            _date_people_label(data.get("participants")),
+            _date_price_label(data.get("price")),
+        ]),
+        "link": (data.get("link") or "").strip(),
+        "photo": "",
+        "source": "Bored",
+    }
+
+
+async def _meal_idea(session):
+    async with session.get(
+        "https://www.themealdb.com/api/json/v1/1/random.php",
+        timeout=aiohttp.ClientTimeout(total=10),
+    ) as resp:
+        if resp.status != 200:
+            return None
+        data = await resp.json(content_type=None)
+    meals = data.get("meals") or []
+    if not meals:
+        return None
+    meal = meals[0]
+    name = (meal.get("strMeal") or "").strip()
+    if not name:
+        return None
+    name_ru = await _to_ru(session, name)
+    area = (meal.get("strArea") or "").strip()
+    category = (meal.get("strCategory") or "").strip()
+    hint = " ".join(part for part in (area, category) if part)
+    description = await _to_ru(session, hint) if hint else "Рецепт на двоих"
+    meal_id = meal.get("idMeal")
+    return {
+        "ok": True,
+        "title": f"Готовим вместе: {name_ru}",
+        "type": "meal",
+        "description": description,
+        "link": f"https://www.themealdb.com/meal/{meal_id}" if meal_id else "https://www.themealdb.com/",
+        "photo": meal.get("strMealThumb") or "",
+        "source": "TheMealDB",
+    }
+
+
+async def _idea_of_kind(session, kind):
+    if kind == "meal":
+        idea = await _meal_idea(session)
+        if idea:
+            return idea
+        idea = await _bored_idea(session, "cooking")
+        return idea
+    return await _bored_idea(session, kind)
+
+
 async def api_date_idea(request):
     cat = request.query.get("cat", "all")
-    ideas = {
-        "общение": ["Ужин при свечах", "Пикник на закате", "Прогулка под звёздами"],
-        "отдых": ["Кино дома с попкорном", "Настольные игры", "Спа-день дома"],
-        "еда": ["Готовим вместе новый рецепт", "Дегустация десертов", "Завтрак в постель"],
-        "актив": ["Прогулка на велосипедах", "Боулинг", "Каток"],
-        "творчество": ["Рисуем вместе", "Готовим десерт", "Фотосессия дома"]
-    }
-    import random
-    pool_ideas = ideas.get(cat, ideas["общение"])
-    return web.json_response({"activity": random.choice(pool_ideas), "type": cat})
+    if cat not in DATE_FILTERS:
+        cat = "all"
+    kinds = DATE_FILTERS[cat]
+    try:
+        async with aiohttp.ClientSession() as session:
+            for _ in range(4):
+                idea = await _idea_of_kind(session, random.choice(kinds))
+                if not idea:
+                    continue
+                idea["cat"] = cat if cat != "all" else DATE_CAT_BY_TYPE.get(idea.get("type"), "all")
+                return web.json_response(idea)
+    except Exception as e:
+        print("date idea error:", _redact(e))
+    return web.json_response({"ok": False, "error": "catalog"}, status=502)
+
+
+async def api_get_dates(request):
+    try:
+        user_id = int(request.query.get("user_id", 0))
+        rows = await db.get_dates(user_id)
+        return web.json_response([
+            {"user_id": row[0], "title": row[1], "cat": row[2], "description": row[3], "link": row[4], "photo": row[5], "status": row[6]}
+            for row in rows
+        ])
+    except Exception as e:
+        print("dates list error:", _redact(e))
+        return web.json_response({"ok": False, "error": "db"}, status=500)
+
+
+async def api_add_date(request):
+    try:
+        data = await request.json()
+        user_id = int(data.get("user_id") or 0)
+        title = (data.get("title") or "").strip()
+        if not title:
+            return web.json_response({"ok": False, "error": "title"}, status=400)
+        created = await db.add_date(
+            user_id,
+            title,
+            (data.get("cat") or "").strip(),
+            data.get("description") or "",
+            data.get("link") or "",
+            data.get("photo") or "",
+        )
+        return web.json_response({"ok": True, "already": not created})
+    except Exception as e:
+        print("date save error:", _redact(e))
+        return web.json_response({"ok": False, "error": "db"}, status=500)
+
+
+async def api_set_date_status(request):
+    try:
+        data = await request.json()
+        status = data.get("status")
+        title = (data.get("title") or "").strip()
+        if status not in ("хотим", "сходили") or not title:
+            return web.json_response({"ok": False, "error": "bad"}, status=400)
+        await db.set_date_status(int(data.get("user_id") or 0), title, status)
+        return web.json_response({"ok": True})
+    except Exception as e:
+        print("date status error:", _redact(e))
+        return web.json_response({"ok": False, "error": "db"}, status=500)
+
+
+async def api_delete_date(request):
+    try:
+        data = await request.json()
+        title = (data.get("title") or "").strip()
+        if not title:
+            return web.json_response({"ok": False, "error": "title"}, status=400)
+        await db.delete_date(int(data.get("user_id") or 0), title)
+        return web.json_response({"ok": True})
+    except Exception as e:
+        print("date delete error:", _redact(e))
+        return web.json_response({"ok": False, "error": "db"}, status=500)
 
 async def api_add_reminder(request):
     try:
@@ -567,6 +778,10 @@ async def start_web_server():
     app.router.add_get("/api/movie-info", api_movie_info)
     app.router.add_get("/api/poster", api_movie_poster)
     app.router.add_get("/api/date-idea", api_date_idea)
+    app.router.add_get("/api/dates", api_get_dates)
+    app.router.add_post("/api/dates", api_add_date)
+    app.router.add_post("/api/dates/status", api_set_date_status)
+    app.router.add_post("/api/dates/delete", api_delete_date)
     app.router.add_get("/api/events", api_get_events)
     
     runner = web.AppRunner(app)
