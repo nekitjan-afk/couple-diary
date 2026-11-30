@@ -88,6 +88,21 @@ async def init_db():
                 created_at TEXT
             )
         """)
+        await conn.execute("""
+            CREATE TABLE IF NOT EXISTS home_items (
+                id SERIAL PRIMARY KEY,
+                user_id BIGINT,
+                partner_id BIGINT,
+                kind TEXT,
+                sub TEXT,
+                title TEXT,
+                place TEXT,
+                note TEXT,
+                assignee TEXT,
+                done INTEGER DEFAULT 0,
+                created_at TEXT
+            )
+        """)
 
 async def get_or_create_user(user_id: int, name: str = None, username: str = None, photo_url: str = None):
     async with pool.acquire() as conn:
@@ -251,6 +266,51 @@ async def delete_date(user_id: int, title: str):
             DELETE FROM saved_dates
             WHERE title = $1 AND (user_id = $2 OR partner_id = $2)
         """, title, user_id)
+    return True
+
+async def add_home_item(user_id: int, kind: str, sub: str, title: str, place: str = "", note: str = "", who: str = "both"):
+    partner = await get_partner_info(user_id)
+    partner_id = partner["user_id"] if partner else None
+    if who == "me":
+        assignee = str(user_id)
+    elif who == "partner" and partner_id:
+        assignee = str(partner_id)
+    else:
+        assignee = "both"
+    async with pool.acquire() as conn:
+        row = await conn.fetchrow("""
+            INSERT INTO home_items (user_id, partner_id, kind, sub, title, place, note, assignee, done, created_at)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 0, $9)
+            RETURNING id
+        """, user_id, partner_id, kind, sub, title, place, note, assignee, datetime.now().isoformat())
+        return row["id"]
+
+async def get_home_items(user_id: int):
+    async with pool.acquire() as conn:
+        rows = await conn.fetch("""
+            SELECT id, user_id, kind, COALESCE(sub, '') AS sub, title,
+                   COALESCE(place, '') AS place, COALESCE(note, '') AS note,
+                   COALESCE(assignee, 'both') AS assignee, COALESCE(done, 0) AS done
+            FROM home_items
+            WHERE user_id = $1 OR partner_id = $1
+            ORDER BY id DESC
+        """, user_id)
+        return [dict(r) for r in rows]
+
+async def set_home_done(user_id: int, item_id: int, done: int):
+    async with pool.acquire() as conn:
+        await conn.execute("""
+            UPDATE home_items SET done = $1
+            WHERE id = $2 AND (user_id = $3 OR partner_id = $3)
+        """, done, item_id, user_id)
+    return True
+
+async def delete_home_item(user_id: int, item_id: int):
+    async with pool.acquire() as conn:
+        await conn.execute("""
+            DELETE FROM home_items
+            WHERE id = $1 AND (user_id = $2 OR partner_id = $2)
+        """, item_id, user_id)
     return True
 
 async def set_mood(user_id: int, mood: str, date: str = None):
