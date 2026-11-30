@@ -266,7 +266,7 @@ html[data-theme="paper"] button.wish-filter{background:#fff;color:#1c1420}
 .code-card{margin:18px 0;padding:22px;text-align:center;border-radius:28px;border:1px solid var(--line);background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.02))}
 .code{font-family:var(--serif);font-size:42px;letter-spacing:.18em;margin-top:4px}
 .movie-card{background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.03));border:1px solid var(--line);border-radius:28px;padding:12px;margin-bottom:16px}
-.movie-poster{position:relative;height:210px;border-radius:22px;overflow:hidden;background:#1a1a22}
+.movie-poster{position:relative;height:210px;border-radius:22px;overflow:hidden;background:#1a1a22 center/cover no-repeat}
 .movie-poster img{width:100%;height:100%;object-fit:cover;display:none}
 .movie-badge{position:absolute;top:12px;left:12px;background:rgba(10,8,12,.72);color:#ffe4e6;border:1px solid rgba(251,113,133,.45);border-radius:999px;padding:6px 12px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
 .movie-body{padding:16px 6px 4px}
@@ -289,6 +289,8 @@ html[data-theme="paper"] button.wish-filter{background:#fff;color:#1c1420}
 #wishDeleteBtn{display:none}
 .wish-photo-box{height:140px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.04);border-radius:12px;margin-bottom:8px;overflow:hidden}
 .wish-photo,#wishDetailPhoto{max-width:100%;max-height:140px;width:auto;height:auto;object-fit:contain;border-radius:12px}
+.wish-poster{display:block;width:100%;height:168px;margin-bottom:8px;border-radius:16px;background:#1a1a22 center/cover no-repeat}
+.wish-item img.wish-poster{width:100% !important;height:168px !important;max-width:none;max-height:none;object-fit:cover;display:block}
 #wishDetailPhoto{display:none;max-height:320px;margin:0 auto 12px}
 .ask-actions{display:flex;gap:8px}
 .ask-actions button{flex:1;margin:0}
@@ -648,6 +650,7 @@ const CATEGORIES = [
   {id:'творчество', name:'Творчество'}
 ];
 let lastDateIdea = null;
+let seenDateTitles = [];
 let savedDates = [];
 
 function esc(value) {
@@ -1598,6 +1601,38 @@ function movieMeta(movie) {
   return bits.join(' · ');
 }
 
+function posterSrc(url) {
+  if (!url || String(url).startsWith('data:')) return url || '';
+  try {
+    const host = new URL(url, location.origin).host;
+    if (host === 'image.tmdb.org' || host.endsWith('wikimedia.org')) {
+      return '/api/image?url=' + encodeURIComponent(url);
+    }
+  } catch (e) {}
+  return url;
+}
+function showPoster(poster, url) {
+  const frame = poster.closest('.movie-poster');
+  const src = posterSrc(url);
+  if (!src) {
+    poster.removeAttribute('src');
+    poster.style.display = 'none';
+    if (frame) frame.style.backgroundImage = '';
+    return;
+  }
+  if (frame) frame.style.backgroundImage = 'url("' + src.replace(/"/g, '') + '")';
+  poster.referrerPolicy = 'no-referrer';
+  poster.style.display = 'block';
+  poster.src = src;
+  poster.onerror = () => { poster.style.display = 'none'; };
+}
+function wishMedia(item, faded) {
+  if (!item.photo) return '<div class="wish-photo-box"></div>';
+  if (item.cat === 'посмотреть') {
+    return `<div class="wish-poster" style="background-image:url('${posterSrc(item.photo).replace(/'/g, '')}')"></div>`;
+  }
+  return `<div class="wish-photo-box"><img class="wish-photo" src="${esc(item.photo)}" alt=""${faded ? ' style="filter:grayscale(50%)"' : ''}></div>`;
+}
 function movieSourceName(movie) {
   if (!movie) return '';
   if (movie.source === 'wikipedia' || (movie.link || '').includes('wikipedia.org')) return 'Википедия';
@@ -1627,17 +1662,7 @@ function applyMovieCard(card, movie, status) {
   if (vibe) vibe.textContent = ready && movie.vibe ? movie.vibe : '—';
   if (stats) stats.style.display = ready ? 'grid' : 'none';
   if (actions) actions.style.display = ready ? 'flex' : 'none';
-  if (poster) {
-    if (ready && movie.poster) {
-      poster.alt = movie.title;
-      poster.onerror = () => { poster.style.display = 'none'; };
-      poster.src = movie.poster;
-      poster.style.display = 'block';
-    } else {
-      poster.removeAttribute('src');
-      poster.style.display = 'none';
-    }
-  }
+  if (poster) showPoster(poster, ready ? movie.poster : '');
   card.querySelectorAll('[data-action="save"]').forEach((btn) => {
     btn.textContent = watchSaveLabel();
     btn.classList.toggle('active', status === 'будем смотреть');
@@ -1786,7 +1811,7 @@ function renderWishlist() {
   } else {
     box.innerHTML = `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${list.map((w, i) => `
       <div class="wish-item" onclick="openWishDetail(${i})" style="cursor:pointer;margin:0">
-        ${w.photo ? `<div class="wish-photo-box"><img class="wish-photo" src="${w.photo}" alt=""></div>` : '<div class="wish-photo-box"></div>'}
+        ${wishMedia(w)}
         <div style="font-weight:600;font-size:14px">${w.title}</div>
       </div>
     `).join('')}</div>`;
@@ -1807,7 +1832,7 @@ function renderWatched() {
   section.style.display = 'block';
   list.innerHTML = `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${watched.map(w => `
     <div class="wish-item" style="opacity:.6;margin:0">
-      ${w.photo ? `<div class="wish-photo-box"><img class="wish-photo" src="${w.photo}" alt="" style="filter:grayscale(50%)"></div>` : '<div class="wish-photo-box"></div>'}
+      ${wishMedia(w, true)}
       <div style="font-weight:600;font-size:14px">${w.title}</div>
       <div style="font-size:11px;color:#22c55e">✓ Просмотрено</div>
     </div>
@@ -2185,9 +2210,16 @@ async function randomDate() {
   const box = document.getElementById('dateResult');
   box.innerHTML = '<div class="date-card"><div class="date-title">Ищем идею…</div></div>';
   try {
-    const r = await fetch('/api/date-idea?cat=' + encodeURIComponent(currentCat));
+    const params = new URLSearchParams({
+      cat: currentCat,
+      skip: seenDateTitles.join('|'),
+      last: seenDateTitles[seenDateTitles.length - 1] || ''
+    });
+    const r = await fetch('/api/date-idea?' + params.toString());
     const d = await r.json();
     if (!r.ok || d.ok === false || !d.title) throw new Error('catalog');
+    if (seenDateTitles.includes(d.title)) seenDateTitles = [];
+    seenDateTitles.push(d.title);
     lastDateIdea = d;
     renderDateCard(d);
   } catch (e) {

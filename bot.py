@@ -468,6 +468,34 @@ async def api_movie_info(request):
         print(f"Movie info error: {_redact(e)}")
         return web.json_response({})
 
+_IMAGE_HOSTS = {"image.tmdb.org", "upload.wikimedia.org"}
+
+async def api_image(request):
+    raw = request.query.get("url", "")
+    parsed = urllib.parse.urlparse(raw)
+    if parsed.scheme != "https" or (parsed.hostname or "") not in _IMAGE_HOSTS:
+        return web.Response(status=400)
+    try:
+        async with aiohttp.ClientSession() as session:
+            async with session.get(
+                raw,
+                allow_redirects=False,
+                timeout=aiohttp.ClientTimeout(total=12),
+                headers={"User-Agent": WIKI_USER_AGENT},
+            ) as resp:
+                if resp.status != 200:
+                    return web.Response(status=404)
+                body = await resp.read()
+                if len(body) > 4_000_000:
+                    return web.Response(status=413)
+                kind = (resp.headers.get("Content-Type") or "image/jpeg").split(";")[0].strip()
+                if not kind.startswith("image/"):
+                    kind = "image/jpeg"
+                return web.Response(body=body, content_type=kind, headers={"Cache-Control": "public, max-age=86400"})
+    except Exception as e:
+        print("image proxy error:", _redact(e))
+        return web.Response(status=502)
+
 async def api_movie_poster(request):
     title = request.query.get("title", "")
     mtype = request.query.get("type", "movie")
@@ -558,7 +586,12 @@ async def api_date_idea(request):
         pool = [(key, title, text) for key, ideas in DATE_IDEAS.items() for title, text in ideas]
     else:
         pool = [(cat, title, text) for title, text in DATE_IDEAS[cat]]
-    chosen, title, description = random.choice(pool)
+    seen = {part.strip() for part in (request.query.get("skip") or "").split("|") if part.strip()}
+    last = (request.query.get("last") or "").strip()
+    fresh = [item for item in pool if item[1] not in seen]
+    if not fresh:
+        fresh = [item for item in pool if item[1] != last] or pool
+    chosen, title, description = random.choice(fresh)
     return web.json_response({
         "ok": True,
         "title": title,
@@ -805,6 +838,7 @@ async def start_web_server():
     app.router.add_get("/api/random-movie", api_random_movie)
     app.router.add_get("/api/movie-info", api_movie_info)
     app.router.add_get("/api/poster", api_movie_poster)
+    app.router.add_get("/api/image", api_image)
     app.router.add_get("/api/date-idea", api_date_idea)
     app.router.add_get("/api/home", api_get_home)
     app.router.add_post("/api/home", api_add_home)
