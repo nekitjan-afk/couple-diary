@@ -283,6 +283,18 @@ async def set_wish_status(user_id: int, title: str, status: str):
         """, status, user_id, title)
     return True
 
+async def set_wish_facts(user_id: int, title: str, year: str = "", genre: str = ""):
+    year = (year or "").strip()[:4]
+    genre = (genre or "").strip()[:80]
+    async with pool.acquire() as conn:
+        await conn.execute("""
+            UPDATE wishlist
+            SET year = CASE WHEN $3 <> '' THEN $3 ELSE COALESCE(year, '') END,
+                genre = CASE WHEN $4 <> '' THEN $4 ELSE COALESCE(genre, '') END
+            WHERE user_id = $1 AND title = $2
+        """, int(user_id), title, year, genre)
+    return True
+
 async def delete_wish(user_id: int, title: str):
     async with pool.acquire() as conn:
         await conn.execute("""
