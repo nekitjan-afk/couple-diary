@@ -74,6 +74,20 @@ async def init_db():
                 sent INTEGER DEFAULT 0
             )
         """)
+        await conn.execute("""
+            CREATE TABLE IF NOT EXISTS saved_dates (
+                id SERIAL PRIMARY KEY,
+                user_id BIGINT,
+                partner_id BIGINT,
+                title TEXT,
+                cat TEXT,
+                description TEXT,
+                link TEXT,
+                photo TEXT,
+                status TEXT DEFAULT 'хотим',
+                created_at TEXT
+            )
+        """)
 
 async def get_or_create_user(user_id: int, name: str = None, username: str = None, photo_url: str = None):
     async with pool.acquire() as conn:
@@ -192,6 +206,51 @@ async def set_wish_status(user_id: int, title: str, status: str):
         await conn.execute("""
             DELETE FROM wishlist WHERE user_id = $1 AND title = $2
         """, user_id, title)
+    return True
+
+async def add_date(user_id: int, title: str, cat: str, description: str = "", link: str = "", photo: str = ""):
+    partner = await get_partner_info(user_id)
+    partner_id = partner["user_id"] if partner else None
+    async with pool.acquire() as conn:
+        existing = await conn.fetchrow("""
+            SELECT id FROM saved_dates
+            WHERE title = $1 AND (
+                user_id = $2 OR partner_id = $2
+                OR ($3 <> 0 AND (user_id = $3 OR partner_id = $3))
+            )
+        """, title, user_id, partner_id or 0)
+        if existing:
+            return False
+        await conn.execute("""
+            INSERT INTO saved_dates (user_id, partner_id, title, cat, description, link, photo, status, created_at)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, 'хотим', $8)
+        """, user_id, partner_id, title, cat, description, link, photo, datetime.now().isoformat())
+    return True
+
+async def get_dates(user_id: int):
+    async with pool.acquire() as conn:
+        rows = await conn.fetch("""
+            SELECT user_id, title, cat, description, link, photo, COALESCE(status, 'хотим') AS status
+            FROM saved_dates
+            WHERE user_id = $1 OR partner_id = $1
+            ORDER BY id DESC
+        """, user_id)
+        return [(r["user_id"], r["title"], r["cat"], r["description"], r["link"], r["photo"], r["status"]) for r in rows]
+
+async def set_date_status(user_id: int, title: str, status: str):
+    async with pool.acquire() as conn:
+        await conn.execute("""
+            UPDATE saved_dates SET status = $1
+            WHERE title = $2 AND (user_id = $3 OR partner_id = $3)
+        """, status, title, user_id)
+    return True
+
+async def delete_date(user_id: int, title: str):
+    async with pool.acquire() as conn:
+        await conn.execute("""
+            DELETE FROM saved_dates
+            WHERE title = $1 AND (user_id = $2 OR partner_id = $2)
+        """, title, user_id)
     return True
 
 async def set_mood(user_id: int, mood: str, date: str = None):

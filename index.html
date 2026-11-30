@@ -53,6 +53,7 @@ body::before{
 .section.active{display:block}
 .card{background:var(--card);border-radius:22px;padding:18px;margin-bottom:12px;border:1px solid var(--line);backdrop-filter:blur(12px)}
 button{width:100%;padding:16px;border:none;border-radius:18px;background:linear-gradient(135deg,#fb7185,#a855f7);color:#fff;font-family:inherit;font-size:16px;font-weight:700;cursor:pointer;margin-top:10px;box-shadow:0 12px 30px rgba(168,85,247,.28)}
+button:disabled{opacity:.55}
 button:active{transform:scale(.98)}
 button.ghost,button[style*="2a2a2e"]{background:transparent;border:1px solid var(--line);box-shadow:none;color:var(--text)}
 button[style*="ff4444"],button[style*="ef4444"]{background:#3a1520;color:#fecdd3;box-shadow:none}
@@ -102,8 +103,19 @@ h2{font-family:var(--serif);font-size:36px;font-weight:560;margin-bottom:8px;let
 .cats{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 4px}
 .cat{padding:10px 16px;border-radius:999px;background:rgba(255,255,255,.05);border:1px solid var(--line);font-size:14px;cursor:pointer;font-weight:600}
 .cat.active{background:linear-gradient(135deg,#fb7185,#a855f7);border-color:transparent;color:#fff}
-.date-card{padding:26px 22px;border-radius:28px;margin:16px 0;text-align:left;border:1px solid var(--line);background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.03))}
-.date-card div:last-child{font-family:var(--serif);font-size:28px !important;line-height:1.15}
+.date-card{padding:22px;border-radius:28px;margin:16px 0;text-align:left;border:1px solid var(--line);background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.03))}
+.date-title{font-family:var(--serif);font-size:32px;line-height:1.08;font-weight:560;letter-spacing:-.03em}
+.date-photo{width:100%;height:190px;object-fit:cover;border-radius:18px;margin-top:14px;display:block}
+.date-source{display:inline-block;margin-top:8px;color:#71717a;font-size:12px;text-decoration:none}
+.saved-block{margin-top:8px}
+.saved-block h3{font-family:var(--serif);font-size:26px;font-weight:560;margin:14px 0 10px;letter-spacing:-.03em}
+.date-saved{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px;border-radius:22px;border:1px solid var(--line);background:rgba(255,255,255,.04);margin-bottom:10px}
+.date-saved img{width:58px;height:58px;object-fit:cover;border-radius:16px;flex:none}
+.date-saved .grow{flex:1 1 150px;min-width:0}
+.date-saved .date-title{font-size:20px}
+.date-saved .row{display:flex;gap:8px}
+.date-saved button{width:auto;margin:0;padding:8px 12px;font-size:13px;box-shadow:none}
+.date-saved.done{opacity:.6}
 .segment{display:flex;gap:4px;padding:4px;margin-bottom:14px;border-radius:18px;background:rgba(255,255,255,.04);border:1px solid var(--line)}
 .wish-tab{padding:10px 8px;border-radius:14px;background:transparent;font-size:13px;cursor:pointer;font-weight:700;display:inline-block;white-space:nowrap}
 .segment .wish-tab{flex:1;text-align:center}
@@ -183,10 +195,14 @@ select[style*="2a2a2e"]{background:rgba(255,255,255,.04) !important;border:1px s
   <div id="dates" class="section">
     <div class="eyebrow">вечер</div>
     <h2>Куда сходить</h2>
-    <p class="lede">Одна идея на двоих. Можно сузить настроение фильтром.</p>
-    <button class="ghost" onclick="openFilters()">Фильтры</button>
+    <p class="lede">Одна идея на двоих. Выбери настроение и сохрани, если зашло.</p>
+    <div class="cats" id="dateCats"></div>
     <button onclick="randomDate()">Случайное свидание</button>
     <div id="dateResult"></div>
+    <div class="saved-block">
+      <div class="eyebrow">ваш список</div>
+      <div id="savedDates"></div>
+    </div>
   </div>
   <div id="link" class="section">
     <div class="eyebrow">связь</div>
@@ -390,29 +406,12 @@ const CATEGORIES = [
   {id:'актив', name:'Активный отдых'},
   {id:'творчество', name:'Творчество'}
 ];
+let lastDateIdea = null;
+let savedDates = [];
 
-const DATE_IDEAS = [
-  {cat:'общение', title:'Ужин при свечах', desc:'Приготовить что-то простое вместе и поужинать при свечах'},
-  {cat:'общение', title:'Пикник на закате', desc:'Плед, фрукты и красивое место на закате'},
-  {cat:'общение', title:'Прогулка под звёздами', desc:'Выйти вечером в парк или на набережную'},
-  {cat:'общение', title:'Написать друг другу письма', desc:'Написать тёплые письма и обменяться ими'},
-  {cat:'общение', title:'Массаж друг другу', desc:'Сделать друг другу расслабляющий массаж'},
-  {cat:'отдых', title:'Готовим вместе', desc:'Выбрать рецепт и приготовить ужин'},
-  {cat:'отдых', title:'Настольные игры', desc:'Вечер настолок с закусками'},
-  {cat:'отдых', title:'Кино дома', desc:'Выбрать фильм и сделать попкорн'},
-  {cat:'отдых', title:'Сборка пазла', desc:'Собрать большой пазл вместе'},
-  {cat:'еда', title:'Завтрак вне дома', desc:'Сходить на завтрак или бранч'},
-  {cat:'еда', title:'Новый ресторан', desc:'Попробовать кухню, которую ещё не пробовали'},
-  {cat:'еда', title:'Дегустация десертов', desc:'Обойти пару кафе и попробовать десерты'},
-  {cat:'актив', title:'Прогулка на велосипедах', desc:'Покататься по городу или парку'},
-  {cat:'актив', title:'Боулинг', desc:'Сходить поиграть в боулинг'},
-  {cat:'актив', title:'Каток', desc:'Покататься на коньках'},
-  {cat:'актив', title:'Поход', desc:'Короткий поход на природу'},
-  {cat:'творчество', title:'Рисуем вместе', desc:'Купить холст и краски и порисовать'},
-  {cat:'творчество', title:'Готовим десерт', desc:'Испечь что-то сладкое вместе'},
-  {cat:'творчество', title:'Фотосессия', desc:'Устроить домашнюю фотосессию'},
-  {cat:'творчество', title:'Сделать открытку', desc:'Сделать открытку своими руками'}
-];
+function esc(value) {
+  return String(value ?? '').replace(/[&<>"']/g, (ch) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+}
 
 function openMenu(){
   const s = document.getElementById('sidebar');
@@ -436,6 +435,7 @@ function show(id){
   if(id==='calendar') loadEvents();
   if(id==='home') updateHome();
   if(id==='wishlist') loadWishes();
+  if(id==='dates') loadSavedDates();
 }
 
 function renderCalendar() {
@@ -1294,9 +1294,115 @@ function convertImageToJpeg(file) {
   });
 }
 function renderCats() {
-  document.getElementById('cats').innerHTML = CATEGORIES.map(c => `<div class="cat ${c.id===currentCat?'active':''}" onclick="setCat('${c.id}')">${c.name}</div>`).join('');
+  const html = CATEGORIES.map(c => `<div class="cat ${c.id===currentCat?'active':''}" onclick="setCat('${c.id}')">${c.name}</div>`).join('');
+  const modal = document.getElementById('cats');
+  const page = document.getElementById('dateCats');
+  if (modal) modal.innerHTML = html;
+  if (page) page.innerHTML = html;
 }
-function setCat(cat) { currentCat = cat; renderCats(); document.getElementById('dateResult').innerHTML = ''; closeFilters(); }
+function setCat(cat) {
+  currentCat = cat;
+  renderCats();
+  lastDateIdea = null;
+  const box = document.getElementById('dateResult');
+  if (box) box.innerHTML = '';
+  closeFilters();
+}
+function dateLabel(cat) {
+  const found = CATEGORIES.find(c => c.id === cat);
+  return found && cat !== 'all' ? found.name : 'Для двоих';
+}
+async function loadSavedDates() {
+  try {
+    const r = await fetch('/api/dates?user_id=' + userId);
+    const data = await r.json();
+    savedDates = Array.isArray(data) ? data : [];
+  } catch (e) {
+    savedDates = [];
+  }
+  renderSavedDates();
+}
+function renderSavedDates() {
+  const box = document.getElementById('savedDates');
+  if (!box) return;
+  const want = savedDates.filter(d => (d.status || 'хотим') !== 'сходили');
+  const done = savedDates.filter(d => d.status === 'сходили');
+  if (!savedDates.length) {
+    box.innerHTML = '<div class="wish-item" style="text-align:center;opacity:.5">Пока пусто. Сохрани идею кнопкой на карточке.</div>';
+    return;
+  }
+  const group = (title, list, doneGroup) => {
+    if (!list.length) return '';
+    return `<h3>${title}</h3>` + list.map(item => {
+      const idx = savedDates.indexOf(item);
+      return `<div class="date-saved ${doneGroup ? 'done' : ''}">
+        ${item.photo ? `<img src="${esc(item.photo)}" alt="">` : ''}
+        <div class="grow">
+          <div class="eyebrow">${esc(dateLabel(item.cat))}</div>
+          <div class="date-title">${esc(item.title)}</div>
+          ${item.description ? `<div class="lede" style="margin-top:4px">${esc(item.description)}</div>` : ''}
+        </div>
+        <div class="row">
+          <button class="ghost" data-date-action="status" data-idx="${idx}">${doneGroup ? 'Вернуть' : 'Сходили'}</button>
+          <button class="ghost" data-date-action="delete" data-idx="${idx}">Удалить</button>
+        </div>
+      </div>`;
+    }).join('');
+  };
+  box.innerHTML = group('Хотим', want, false) + group('Уже сходили', done, true);
+}
+async function saveCurrentDate() {
+  if (!lastDateIdea || !lastDateIdea.title) return;
+  const button = document.getElementById('dateSaveBtn');
+  if (button) button.disabled = true;
+  try {
+    const r = await fetch('/api/dates', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({
+        user_id: userId,
+        title: lastDateIdea.title,
+        cat: lastDateIdea.cat || currentCat,
+        description: lastDateIdea.description || '',
+        link: lastDateIdea.link || '',
+        photo: lastDateIdea.photo || ''
+      })
+    });
+    const data = await r.json();
+    if (!r.ok || data.ok === false) throw new Error('save');
+    await loadSavedDates();
+    renderDateCard(lastDateIdea);
+  } catch (e) {
+    if (button) button.disabled = false;
+    alert('Не удалось сохранить свидание');
+  }
+}
+function renderDateCard(d) {
+  const box = document.getElementById('dateResult');
+  const saved = savedDates.some(item => item.title === d.title);
+  box.innerHTML = `<div class="date-card">
+    <div class="eyebrow">${esc(dateLabel(d.cat))}</div>
+    <div class="date-title">${esc(d.title)}</div>
+    ${d.description ? `<div class="lede">${esc(d.description)}</div>` : ''}
+    <button id="dateSaveBtn" onclick="saveCurrentDate()" ${saved ? 'disabled' : ''}>${saved ? 'Уже в списке' : 'Сохранить'}</button>
+    ${d.photo ? `<img class="date-photo" src="${esc(d.photo)}" alt="">` : ''}
+    ${d.link ? `<a class="date-source" href="${esc(d.link)}" target="_blank" rel="noopener">Источник</a>` : ''}
+  </div>`;
+}
+async function randomDate() {
+  const box = document.getElementById('dateResult');
+  box.innerHTML = '<div class="date-card"><div class="date-title">Ищем идею…</div></div>';
+  try {
+    const r = await fetch('/api/date-idea?cat=' + encodeURIComponent(currentCat));
+    const d = await r.json();
+    if (!r.ok || d.ok === false || !d.title) throw new Error('catalog');
+    lastDateIdea = d;
+    renderDateCard(d);
+  } catch (e) {
+    lastDateIdea = null;
+    box.innerHTML = '<div class="date-card"><div class="date-title">Не удалось загрузить идею</div></div>';
+  }
+}
 function openFilters() {
   const m = document.getElementById('filtersModal');
   m.style.display = 'flex';
@@ -1309,23 +1415,28 @@ function closeFilters(e) {
     m.style.display = 'none';
   }
 }
-async function randomDate() {
-  const box = document.getElementById('dateResult');
-  box.innerHTML = '<div class="date-card">Загрузка...</div>';
-  try {
-    const r = await fetch('/api/date-idea?cat=' + encodeURIComponent(currentCat));
-    const d = await r.json();
-    const typeMap = {all:'Для двоих', social:'Общение', recreational:'Активный', cooking:'Еда', relaxation:'Отдых', music:'Музыка', diy:'Творчество', education:'Развитие', charity:'Добрые дела', busywork:'Дела'};
-    const catName = CATEGORIES.find(c => c.id === d.type);
-    const label = d.type === 'all' ? 'Для двоих' : (catName ? catName.name : (typeMap[d.type] || 'Идея'));
-    box.innerHTML = `<div class="date-card">
-      <div style="font-size:13px;color:var(--muted);margin-bottom:6px">${label}</div>
-      <div style="font-size:20px;font-weight:700">${d.activity}</div>
-    </div>`;
-  } catch(e) {
-    box.innerHTML = '<div class="date-card">Не удалось загрузить идею</div>';
+document.getElementById('savedDates').addEventListener('click', async (event) => {
+  const button = event.target.closest('[data-date-action]');
+  if (!button) return;
+  const item = savedDates[Number(button.dataset.idx)];
+  if (!item) return;
+  if (button.dataset.dateAction === 'delete') {
+    if (!confirm('Убрать свидание из списка?')) return;
+    await fetch('/api/dates/delete', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({user_id: userId, title: item.title})
+    });
+  } else {
+    await fetch('/api/dates/status', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({user_id: userId, title: item.title, status: item.status === 'сходили' ? 'хотим' : 'сходили'})
+    });
   }
-}
+  await loadSavedDates();
+  if (lastDateIdea) renderDateCard(lastDateIdea);
+});
 document.getElementById('watchRandom').addEventListener('click', (event) => {
   const action = event.target.closest('[data-action]');
   if (!action) return;
