@@ -414,7 +414,7 @@ select[style*="2a2a2e"]{background:rgba(255,255,255,.04) !important;border:1px s
     <input id="houseTitle" placeholder="Название">
     <input id="housePlace" placeholder="Где, например кухня">
     <textarea id="houseNote" placeholder="Заметка" rows="2"></textarea>
-    <div class="eyebrow">кто</div>
+    <div class="eyebrow" id="houseWhoLabel">кто</div>
     <div class="cats" id="houseWhoCats">
       <div class="cat active" onclick="setHouseWho('both')">Оба</div>
       <div class="cat" onclick="setHouseWho('me')">Я</div>
@@ -503,12 +503,16 @@ function setHouseSub(sub) {
   renderHouse();
 }
 function setHouseWho(who) {
-  houseWho = who;
+  houseWho = partner ? who : 'me';
   renderHouseWho();
 }
 function renderHouseWho() {
   const box = document.getElementById('houseWhoCats');
+  const label = document.getElementById('houseWhoLabel');
+  if (!partner) houseWho = 'me';
+  if (label) label.style.display = partner ? '' : 'none';
   if (!box) return;
+  if (!partner) { box.innerHTML = ''; return; }
   box.innerHTML = [['both','Оба'],['me','Я'],['partner','Партнёр']].map(([id, name]) => `<div class="cat ${houseWho===id?'active':''}" onclick="setHouseWho('${id}')">${name}</div>`).join('');
 }
 function personLetter(name, fallback) {
@@ -517,7 +521,8 @@ function personLetter(name, fallback) {
 }
 function houseLetters(assignee) {
   const me = personLetter(user.first_name, 'Я');
-  const them = personLetter(partner && (partner.name || partner.username), 'П');
+  if (!partner) return [me];
+  const them = personLetter(partner.name || partner.username, 'П');
   if (!assignee || assignee === 'both') return [me, them];
   if (String(assignee) === String(userId)) return [me];
   return [them];
@@ -542,6 +547,7 @@ function renderHouse() {
   const box = document.getElementById('houseList');
   if (!box) return;
   let list = homeItems.filter(item => item.kind === houseKind);
+  if (!partner) list = list.filter(item => String(item.user_id) === String(userId));
   if (houseKind === 'покупки') list = list.filter(item => (item.sub || 'продукты') === houseSub);
   list.sort((a, b) => Number(a.done) - Number(b.done) || b.id - a.id);
   if (!list.length) {
@@ -1021,6 +1027,9 @@ async function doUnlink() {
   const d = await r.json();
   if (d.ok) {
     partner = null; renderFooter(); updateHome();
+    loadWishes();
+    loadHouse();
+    loadSavedDates();
     document.getElementById('linkMsg').textContent = 'Партнёр отвязан';
     document.getElementById('unlinkBtn').style.display = 'none';
     document.getElementById('pCode').style.display = 'block';
@@ -1235,6 +1244,7 @@ function renderWishlist() {
   const box = document.getElementById('wishList');
   if (!box) return;
   let list = wishItems.filter(w => w.cat === wishTab && (w.status || 'будем смотреть') !== 'просмотрено');
+  if (!partner) list = list.filter(w => String(w.user_id) === String(userId));
   if (wishTab === 'подарки') {
     list = list.filter(w => wishOwner === 'me' ? w.user_id == userId : w.user_id != userId);
   }
@@ -1249,13 +1259,17 @@ function renderWishlist() {
     `).join('')}</div>`;
   }
   if (wishTab === 'посмотреть') renderWatched();
+  else {
+    const watched = document.getElementById('watchedSection');
+    if (watched) watched.style.display = 'none';
+  }
 }
 
 function renderWatched() {
   const section = document.getElementById('watchedSection');
   const list = document.getElementById('watchedList');
   if (!section || !list) return;
-  const watched = wishItems.filter(w => w.cat === 'посмотреть' && w.status === 'просмотрено');
+  const watched = wishItems.filter(w => w.cat === 'посмотреть' && w.status === 'просмотрено' && (partner || String(w.user_id) === String(userId)));
   if (!watched.length) { section.style.display = 'none'; return; }
   section.style.display = 'block';
   list.innerHTML = `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${watched.map(w => `
@@ -1504,9 +1518,10 @@ async function loadSavedDates() {
 function renderSavedDates() {
   const box = document.getElementById('savedDates');
   if (!box) return;
-  const want = savedDates.filter(d => (d.status || 'хотим') !== 'сходили');
-  const done = savedDates.filter(d => d.status === 'сходили');
-  if (!savedDates.length) {
+  const visibleDates = partner ? savedDates : savedDates.filter(item => String(item.user_id) === String(userId));
+  const want = visibleDates.filter(d => (d.status || 'хотим') !== 'сходили');
+  const done = visibleDates.filter(d => d.status === 'сходили');
+  if (!visibleDates.length) {
     box.innerHTML = '<div class="wish-item" style="text-align:center;opacity:.5">Пока пусто. Сохрани идею кнопкой на карточке.</div>';
     return;
   }
@@ -1547,13 +1562,13 @@ async function saveCurrentDate() {
         photo: lastDateIdea.photo || ''
       })
     });
-    const data = await r.json();
-    if (!r.ok || data.ok === false) throw new Error('save');
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok || data.ok === false) throw new Error(data.detail || 'save');
     await loadSavedDates();
     renderDateCard(lastDateIdea);
   } catch (e) {
     if (button) button.disabled = false;
-    alert('Не удалось сохранить свидание');
+    alert(e && e.message && e.message !== 'save' ? 'Не удалось сохранить свидание (' + e.message + ')' : 'Не удалось сохранить свидание');
   }
 }
 function renderDateCard(d) {

@@ -103,6 +103,66 @@ async def init_db():
                 created_at TEXT
             )
         """)
+        await _ensure_saved_dates(conn)
+        await _detach_stale_shares(conn)
+
+_SHARED_TABLES = ("events", "wishlist", "saved_dates", "home_items")
+
+def _visible_clause():
+    return """(
+        user_id = $1 OR (
+            partner_id = $1 AND EXISTS (
+                SELECT 1 FROM users u WHERE u.user_id = $1 AND u.partner_id IS NOT NULL
+            )
+        )
+    )"""
+
+async def _detach_stale_shares(conn):
+    for table in _SHARED_TABLES:
+        await conn.execute(f"""
+            UPDATE {table} AS t
+            SET partner_id = NULL
+            WHERE t.partner_id IS NOT NULL
+              AND NOT EXISTS (
+                SELECT 1 FROM users u
+                WHERE u.user_id = t.user_id AND u.partner_id = t.partner_id
+              )
+        """)
+    await conn.execute("""
+        UPDATE home_items
+        SET assignee = user_id::text
+        WHERE partner_id IS NULL
+          AND COALESCE(assignee, 'both') IS DISTINCT FROM user_id::text
+    """)
+
+async def _ensure_saved_dates(conn):
+    await conn.execute("""
+        CREATE TABLE IF NOT EXISTS saved_dates (
+            id SERIAL PRIMARY KEY,
+            user_id BIGINT,
+            partner_id BIGINT,
+            title TEXT,
+            cat TEXT,
+            description TEXT,
+            link TEXT,
+            photo TEXT,
+            status TEXT DEFAULT 'хотим',
+            created_at TEXT
+        )
+    """)
+    for column, kind in (
+        ("user_id", "BIGINT"),
+        ("partner_id", "BIGINT"),
+        ("title", "TEXT"),
+        ("cat", "TEXT"),
+        ("description", "TEXT"),
+        ("link", "TEXT"),
+        ("photo", "TEXT"),
+        ("status", "TEXT"),
+        ("created_at", "TEXT"),
+    ):
+        await conn.execute(f"ALTER TABLE saved_dates ADD COLUMN IF NOT EXISTS {column} {kind}")
+        await conn.execute(f"ALTER TABLE saved_dates ALTER COLUMN {column} TYPE {kind}")
 
 async def get_or_create_user(user_id: int, name: str = None, username: str = None, photo_url: str = None):
     async with pool.acquire() as conn:
@@ -144,10 +204,8 @@ async def unlink_partners(user_id: int):
         if not row or not row["partner_id"]:
             return False, "Партнёр не привязан"
         partner_id = row["partner_id"]
-        await conn.execute("DELETE FROM events WHERE user_id = $1", partner_id)
-        await conn.execute("DELETE FROM wishlist WHERE user_id = $1", partner_id)
-        await conn.execute("UPDATE users SET partner_id = NULL WHERE user_id = $1", user_id)
-        await conn.execute("UPDATE users SET partner_id = NULL WHERE user_id = $1", partner_id)
+        await conn.execute("UPDATE users SET partner_id = NULL WHERE user_id = $1 OR user_id = $2", user_id, partner_id)
+        await _detach_stale_shares(conn)
         return True, "Отвязано"
 
 async def get_partner_info(user_id: int):
@@ -179,7 +237,7 @@ async def get_events(user_id: int):
     async with pool.acquire() as conn:
         rows = await conn.fetch("""
             SELECT title, date, description FROM events
-            WHERE user_id = $1 OR partner_id = $1
+            WHERE """ + _visible_clause() + """
             ORDER BY date
         """, user_id)
         return [(r["title"], r["date"], r["description"]) for r in rows]
@@ -206,7 +264,7 @@ async def get_wishes(user_id: int):
     async with pool.acquire() as conn:
         rows = await conn.fetch("""
             SELECT user_id, title, cat, description, link, photo, COALESCE(status, 'будем смотреть') as status FROM wishlist
-            WHERE user_id = $1 OR partner_id = $1
+            WHERE """ + _visible_clause() + """
             ORDER BY id DESC
         """, user_id)
         return [(r["user_id"], r["title"], r["cat"], r["description"], r["link"], r["photo"], r["status"]) for r in rows]
@@ -226,14 +284,16 @@ async def set_wish_status(user_id: int, title: str, status: str):
 async def add_date(user_id: int, title: str, cat: str, description: str = "", link: str = "", photo: str = ""):
     partner = await get_partner_info(user_id)
     partner_id = partner["user_id"] if partner else None
+    title = title.replace("\x00", "").strip()[:300]
+    description = (description or "").replace("\x00", "")[:500]
+    link = (link or "").replace("\x00", "")[:500]
+    photo = (photo or "").replace("\x00", "")[:500]
     async with pool.acquire() as conn:
+        await _ensure_saved_dates(conn)
         existing = await conn.fetchrow("""
             SELECT id FROM saved_dates
-            WHERE title = $1 AND (
-                user_id = $2 OR partner_id = $2
-                OR ($3 <> 0 AND (user_id = $3 OR partner_id = $3))
-            )
-        """, title, user_id, partner_id or 0)
+            WHERE title = $1 AND (user_id = $2 OR ($3::bigint IS NOT NULL AND (user_id = $3 OR partner_id = $3)))
+        """, title, user_id, partner_id)
         if existing:
             return False
         await conn.execute("""
@@ -247,7 +307,7 @@ async def get_dates(user_id: int):
         rows = await conn.fetch("""
             SELECT user_id, title, cat, description, link, photo, COALESCE(status, 'хотим') AS status
             FROM saved_dates
-            WHERE user_id = $1 OR partner_id = $1
+            WHERE """ + _visible_clause() + """
             ORDER BY id DESC
         """, user_id)
         return [(r["user_id"], r["title"], r["cat"], r["description"], r["link"], r["photo"], r["status"]) for r in rows]
@@ -271,12 +331,12 @@ async def delete_date(user_id: int, title: str):
 async def add_home_item(user_id: int, kind: str, sub: str, title: str, place: str = "", note: str = "", who: str = "both"):
     partner = await get_partner_info(user_id)
     partner_id = partner["user_id"] if partner else None
-    if who == "me":
-        assignee = str(user_id)
-    elif who == "partner" and partner_id:
+    if partner_id and who == "partner":
         assignee = str(partner_id)
-    else:
+    elif partner_id and who == "both":
         assignee = "both"
+    else:
+        assignee = str(user_id)
     async with pool.acquire() as conn:
         row = await conn.fetchrow("""
             INSERT INTO home_items (user_id, partner_id, kind, sub, title, place, note, assignee, done, created_at)
@@ -292,7 +352,7 @@ async def get_home_items(user_id: int):
                    COALESCE(place, '') AS place, COALESCE(note, '') AS note,
                    COALESCE(assignee, 'both') AS assignee, COALESCE(done, 0) AS done
             FROM home_items
-            WHERE user_id = $1 OR partner_id = $1
+            WHERE """ + _visible_clause() + """
             ORDER BY id DESC
         """, user_id)
         return [dict(r) for r in rows]
