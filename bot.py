@@ -438,31 +438,137 @@ async def api_random_movie(request):
         print(f"Random movie error: {_redact(e)}")
         return web.json_response({"error": "Не удалось получить фильм"}, status=502)
 
-def _tmdb_id_from_link(link):
-    match = re.search(r"/movie/(\d+)", link or "")
-    return match.group(1) if match else ""
+def _norm_title(text):
+    text = (text or "").lower().replace("ё", "е")
+    text = re.sub(r"[^a-zа-я0-9]+", " ", text)
+    return " ".join(text.split())
+
+
+def _title_score(query, *candidates):
+    q = _norm_title(query)
+    if not q:
+        return 0
+    best = 0
+    for raw in candidates:
+        c = _norm_title(raw)
+        if not c:
+            continue
+        if c == q:
+            best = max(best, 100)
+        elif c.startswith(q) or q.startswith(c):
+            best = max(best, 80)
+        elif q in c or c in q:
+            best = max(best, 50)
+    return best
+
+
+def _tmdb_ref_from_link(link):
+    movie = re.search(r"/movie/(\d+)", link or "")
+    if movie:
+        return "movie", movie.group(1)
+    tv = re.search(r"/tv/(\d+)", link or "")
+    if tv:
+        return "tv", tv.group(1)
+    return "", ""
+
+
+async def _tmdb_tv_by_id(session, tv_id):
+    key = tmdb_api_key()
+    if not key or not tv_id:
+        return None
+    timeout = aiohttp.ClientTimeout(total=10)
+    try:
+        async with session.get(
+            f"https://api.themoviedb.org/3/tv/{tv_id}",
+            params={"api_key": key, "language": "ru-RU"},
+            timeout=timeout,
+        ) as resp:
+            if resp.status != 200:
+                return None
+            show = await resp.json()
+    except Exception as e:
+        print(f"TMDB tv details failed: {_redact(e)}")
+        return None
+    names = [item.get("name") for item in (show.get("genres") or []) if item.get("name")]
+    genre = ", ".join(names[:2]) if names else "Сериал"
+    poster = None
+    if show.get("poster_path"):
+        poster = "https://image.tmdb.org/t/p/w500" + show["poster_path"]
+    rating = show.get("vote_average")
+    runtimes = show.get("episode_run_time") or []
+    runtime = runtimes[0] if runtimes else None
+    show_id = show.get("id")
+    return {
+        "title": show.get("name") or show.get("original_name") or "",
+        "year": (show.get("first_air_date") or "")[:4],
+        "rating": round(float(rating), 1) if rating else None,
+        "runtime": runtime,
+        "runtime_label": runtime_label(runtime),
+        "desc": (show.get("overview") or "")[:360],
+        "poster": poster,
+        "genre": genre,
+        "vibe": vibe_for(genre),
+        "type": "Сериал",
+        "source": "tmdb",
+        "link": f"https://www.themoviedb.org/tv/{show_id}" if show_id else "",
+    }
+
+
+async def _tmdb_by_title(session, title):
+    key = tmdb_api_key()
+    if not key or not (title or "").strip():
+        return None
+    timeout = aiohttp.ClientTimeout(total=10)
+    best = None
+    for kind, path, title_key, original_key in (
+        ("movie", "search/movie", "title", "original_title"),
+        ("tv", "search/tv", "name", "original_name"),
+    ):
+        try:
+            async with session.get(
+                f"https://api.themoviedb.org/3/{path}",
+                params={
+                    "api_key": key,
+                    "query": title,
+                    "language": "ru-RU",
+                    "include_adult": "false",
+                },
+                timeout=timeout,
+            ) as resp:
+                if resp.status != 200:
+                    continue
+                data = await resp.json()
+        except Exception as e:
+            print(f"TMDB search failed: {_redact(e)}")
+            continue
+        for item in (data.get("results") or [])[:6]:
+            if item.get("adult") or not item.get("id"):
+                continue
+            score = _title_score(title, item.get(title_key), item.get(original_key))
+            popularity = float(item.get("popularity") or 0)
+            if best is None or score > best[0] or (score == best[0] and popularity > best[1]):
+                best = (score, popularity, kind, item.get("id"))
+    if not best or best[0] < 80:
+        return None
+    if best[2] == "tv":
+        return await _tmdb_tv_by_id(session, best[3])
+    return await _tmdb_movie_by_id(session, best[3])
 
 
 async def api_movie_info(request):
     link = request.query.get("link", "")
     title = request.query.get("title", "")
-    movie_id = _tmdb_id_from_link(link) or request.query.get("id", "")
+    kind, ref = _tmdb_ref_from_link(link)
+    if not ref and request.query.get("id"):
+        kind, ref = "movie", request.query.get("id")
     try:
         async with aiohttp.ClientSession() as session:
-            if not movie_id and title and tmdb_api_key():
-                async with session.get(
-                    "https://api.themoviedb.org/3/search/movie",
-                    params={"api_key": tmdb_api_key(), "query": title, "language": "ru-RU"},
-                    timeout=aiohttp.ClientTimeout(total=10),
-                ) as resp:
-                    if resp.status == 200:
-                        data = await resp.json()
-                        results = data.get("results") or []
-                        if results:
-                            movie_id = results[0].get("id")
-            if not movie_id:
-                return web.json_response({})
-            details = await _tmdb_movie_by_id(session, movie_id)
+            if ref and kind == "tv":
+                details = await _tmdb_tv_by_id(session, ref)
+            elif ref:
+                details = await _tmdb_movie_by_id(session, ref)
+            else:
+                details = await _tmdb_by_title(session, title)
             return web.json_response(details or {})
     except Exception as e:
         print(f"Movie info error: {_redact(e)}")

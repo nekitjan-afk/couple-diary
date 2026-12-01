@@ -109,7 +109,9 @@ input:focus,textarea:focus,select:focus{border-color:#fb7185;box-shadow:0 0 0 3p
 .cal-day.today{background:linear-gradient(145deg,var(--accent),var(--accent-2));color:#fff;box-shadow:0 8px 20px rgba(244,63,94,.35)}
 .cal-day.has-event::after{content:'';position:absolute;bottom:5px;left:50%;transform:translateX(-50%);width:4px;height:4px;background:var(--accent-soft);border-radius:50%}
 .cal-day.today.has-event::after{background:#fff}
-.cal-day .tooltip{display:none;position:absolute;bottom:115%;left:50%;transform:translateX(-50%);background:#241c2a;padding:7px 12px;border-radius:12px;font-size:12px;white-space:nowrap;z-index:10;border:1px solid var(--line)}
+.cal-day .tooltip{display:none;position:absolute;bottom:115%;left:50%;transform:translateX(-50%);background:var(--bg);color:var(--text);padding:7px 12px;border-radius:12px;font-size:12px;white-space:nowrap;z-index:10;border:1px solid var(--line);box-shadow:0 10px 28px rgba(0,0,0,.28)}
+html[data-theme="paper"] .cal-day .tooltip{background:#fff;color:#1c1420}
+#calTitle{cursor:pointer}
 .cal-day:hover .tooltip{display:block}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.62);z-index:2000;display:none;align-items:flex-end;justify-content:center;backdrop-filter:blur(14px);padding:16px}
 .modal.show{display:flex}
@@ -256,7 +258,8 @@ button.house-x{width:32px;height:32px;margin:0;padding:0;border-radius:12px;back
 #wishSubTabs .wish-tab.active{background:linear-gradient(135deg,var(--accent),var(--accent-2));color:#fff;border-color:transparent}
 html[data-theme="paper"] #wishSubTabs .wish-tab{background:#fff;color:#1c1420}
 html[data-theme="paper"] #wishSubTabs .wish-tab.active{background:linear-gradient(135deg,var(--accent),var(--accent-2));color:#fff}
-#watchTools{display:none;justify-content:flex-end;margin:0 0 10px}
+#watchTools{display:none;align-items:center;gap:8px;margin:0 0 10px}
+#watchQuery{flex:1;width:auto;margin:0;padding:11px 14px;border-radius:14px}
 button.wish-filter{width:44px;height:44px;margin:0;padding:0;border-radius:14px;background:rgba(255,255,255,.05);border:1px solid var(--line);box-shadow:none;color:var(--text);display:flex;align-items:center;justify-content:center}
 button.wish-filter.on{border-color:var(--accent);color:var(--accent)}
 html[data-theme="paper"] button.wish-filter{background:#fff;color:#1c1420}
@@ -302,7 +305,7 @@ html[data-theme="paper"] .event-row{background:#fff;color:#1c1420}
 .cal-jump-row input{flex:1;margin:0}
 button.cal-go{width:auto;margin:0;padding:12px 14px;border-radius:16px;font-size:14px;white-space:nowrap}
 #wishDetailModal .modal-content{position:relative}
-#wishDetailModal .movie-sheet-x{display:none;position:absolute;top:10px;right:12px;z-index:3;width:36px;height:36px;border-radius:50%;background:rgba(0,0,0,.5);align-items:center;justify-content:center;font-size:22px;cursor:pointer}
+#wishDetailModal .movie-sheet-x{display:none;position:absolute;top:10px;right:12px;z-index:3;width:36px;height:36px;border-radius:50%;background:#fff;color:#1c1420;border:1px solid rgba(0,0,0,.12);box-shadow:0 6px 16px rgba(0,0,0,.35);align-items:center;justify-content:center;font-size:22px;font-weight:700;line-height:1;cursor:pointer}
 #wishDetailModal.movie-mode .modal-content{background:transparent;border:none;box-shadow:none;max-width:440px;padding:8px 4px 4px}
 div[style*="2a2a2e"]{background:rgba(255,255,255,.04) !important;border:1px solid var(--line);border-radius:18px !important}
 select[style*="2a2a2e"]{background:rgba(255,255,255,.04) !important;border:1px solid var(--line) !important;color:var(--text)}
@@ -360,14 +363,8 @@ select[style*="2a2a2e"]{background:rgba(255,255,255,.04) !important;border:1px s
     <div class="calendar">
       <div class="cal-header">
         <span onclick="changeMonth(-1)" style="cursor:pointer;padding:8px">‹</span>
-        <span id="calTitle"></span>
+        <span id="calTitle" onclick="openCalJump()"></span>
         <span onclick="changeMonth(1)" style="cursor:pointer;padding:8px">›</span>
-      </div>
-      <div class="cal-jump">Перейти к дате
-        <span class="cal-jump-row">
-          <input type="date" id="calJump">
-          <button type="button" class="cal-go" onclick="jumpToDate(document.getElementById('calJump').value)">Открыть</button>
-        </span>
       </div>
       <div class="cal-grid" id="calWeekdays"></div>
       <div class="cal-grid" id="calDays"></div>
@@ -441,6 +438,7 @@ select[style*="2a2a2e"]{background:rgba(255,255,255,.04) !important;border:1px s
       </div>
     </div>
     <div id="watchTools">
+      <input id="watchQuery" placeholder="Поиск по названию" oninput="onWatchQuery(this.value)">
       <button type="button" id="watchFilterBtn" class="wish-filter" onclick="openWatchFilter()" aria-label="Фильтр">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5h16l-6 7v6l-4 2v-8z"/></svg>
       </button>
@@ -503,7 +501,7 @@ select[style*="2a2a2e"]{background:rgba(255,255,255,.04) !important;border:1px s
       <div class="close-modal" onclick="closeWishModal()">×</div>
     </div>
     <input id="wishTitle" placeholder="Название">
-    <input id="wishLink" placeholder="Ссылка или артикул">
+    <input id="wishLink" placeholder="Ссылка">
     <textarea id="wishDesc" placeholder="Описание" rows="2"></textarea>
     <input type="file" id="wishPhoto" accept="image/*" style="padding:12px">
     <button onclick="saveWish()">Добавить</button>
@@ -525,6 +523,16 @@ select[style*="2a2a2e"]{background:rgba(255,255,255,.04) !important;border:1px s
     </div>
     <button type="button" onclick="applyWatchFilter()">Показать</button>
     <button type="button" class="ghost" onclick="resetWatchFilter()">Сбросить</button>
+  </div>
+</div>
+<div class="modal" id="calJumpModal" onclick="closeCalJump(event)">
+  <div class="modal-content" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <div class="modal-title">Перейти к дате</div>
+      <div class="close-modal" onclick="closeCalJump()">×</div>
+    </div>
+    <input type="date" id="calJump">
+    <button type="button" onclick="confirmCalJump()">Открыть</button>
   </div>
 </div>
 <div class="modal" id="relDateModal" onclick="closeRelDate(event)">
@@ -584,7 +592,7 @@ select[style*="2a2a2e"]{background:rgba(255,255,255,.04) !important;border:1px s
     <div class="modal-title" id="detailTitle" style="font-size:20px;margin-bottom:6px"></div>
     <div id="detailDate" style="opacity:0.6;margin-bottom:16px;font-size:15px"></div>
     <div id="detailDesc" style="line-height:1.5;font-size:16px;margin-bottom:16px"></div>
-    <button onclick="openRemind()" style="background:#2a2a2e;">Напомнить</button>
+    <button type="button" onclick="openRemind()">Напомнить</button>
   </div>
 </div>
 
@@ -597,7 +605,7 @@ select[style*="2a2a2e"]{background:rgba(255,255,255,.04) !important;border:1px s
     <div style="margin-bottom:6px;opacity:0.8">Когда напомнить:</div>
     <input type="datetime-local" id="remindAt">
     <div style="margin:14px 0 6px;opacity:0.8">Кому отправить:</div>
-    <select id="remindTarget" style="width:100%;padding:14px;border-radius:12px;background:#2a2a2e;color:#fff;border:none;font-size:16px">
+    <select id="remindTarget">
       <option value="me">Только мне</option>
       <option value="partner">Только партнёру</option>
       <option value="both">Нам обоим</option>
@@ -1004,14 +1012,33 @@ function housePlaceValue() {
   return pick;
 }
 function jumpToDate(value) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value || '')) return;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value || '')) return false;
   const [year, month, day] = value.split('-').map(Number);
-  if (year < 1900 || year > 2100) return;
+  if (year < 1900 || year > 2100) return false;
   const picked = new Date(year, month - 1, day);
-  if (Number.isNaN(picked.getTime()) || picked.getFullYear() !== year) return;
+  if (Number.isNaN(picked.getTime()) || picked.getFullYear() !== year) return false;
   currentDate = new Date(year, month - 1, 1);
   renderCalendar();
   onDateClick(value);
+  return true;
+}
+function openCalJump() {
+  const input = document.getElementById('calJump');
+  const year = currentDate.getFullYear();
+  const month = String(currentDate.getMonth() + 1).padStart(2, '0');
+  if (input && !input.value) input.value = year + '-' + month + '-01';
+  const modal = document.getElementById('calJumpModal');
+  if (modal) { modal.style.display = 'flex'; modal.classList.add('show'); }
+}
+function closeCalJump(event) {
+  if (event && event.target.id !== 'calJumpModal') return;
+  const modal = document.getElementById('calJumpModal');
+  if (modal) { modal.classList.remove('show'); modal.style.display = 'none'; }
+}
+function confirmCalJump() {
+  const value = document.getElementById('calJump').value;
+  if (!jumpToDate(value)) return;
+  closeCalJump();
 }
 function renderCalendar() {
   const year = currentDate.getFullYear();
@@ -1031,7 +1058,7 @@ function renderCalendar() {
     const isToday = today.getDate()===d && today.getMonth()===month && today.getFullYear()===year;
     const eventsOnDay = allEvents.filter(e => e.date === dateStr);
     const tip = eventsOnDay.length ? (eventsOnDay.length > 1 ? `${eventsOnDay.length} события` : eventsOnDay[0].title) : 'Событий не запланировано';
-    html += `<div class="cal-day ${isToday?'today':''} ${eventsOnDay.length?'has-event':''}" onclick="onDateClick('${dateStr}')">${d}<div class="tooltip">${tip}</div></div>`;
+    html += `<div class="cal-day ${isToday?'today':''} ${eventsOnDay.length?'has-event':''}" onclick="onDateClick('${dateStr}')">${d}<div class="tooltip">${esc(tip)}</div></div>`;
   }
   document.getElementById('calDays').innerHTML = html;
 }
@@ -1454,7 +1481,7 @@ function openNearestEvent() {
   }, 100);
 }
 async function init() {
-  ['planModal','remindModal','eventsModal','eventDetailModal','filtersModal','moodModal','wishModal','wishDetailModal','houseModal','watchFilterModal','askModal','relDateModal'].forEach(id => {
+  ['planModal','remindModal','eventsModal','eventDetailModal','filtersModal','moodModal','wishModal','wishDetailModal','houseModal','watchFilterModal','askModal','relDateModal','calJumpModal'].forEach(id => {
     const el = document.getElementById(id);
     if (el) { el.classList.remove('show'); el.style.display = 'none'; }
   });
@@ -1530,6 +1557,7 @@ const WATCH_YEAR_MIN = 1950;
 const WATCH_YEAR_MAX = new Date().getFullYear();
 const WATCH_GENRES = ['боевик','приключения','мультфильм','комедия','криминал','документальный','драма','семейный','фэнтези','история','ужасы','музыка','детектив','мелодрама','фантастика','триллер','военный','вестерн'];
 let watchGenrePick = [];
+let watchQuery = '';
 let watchYearFrom = WATCH_YEAR_MIN;
 let watchYearTo = WATCH_YEAR_MAX;
 
@@ -1603,7 +1631,15 @@ function wishYear(item) {
 function wishGenres(item) {
   return String(item.genre || '').split(',').map(part => part.trim().toLowerCase()).filter(Boolean);
 }
+function foldWatch(value) {
+  return String(value || '').toLowerCase().replace(/ё/g, 'е');
+}
+function onWatchQuery(value) {
+  watchQuery = foldWatch(value).trim();
+  renderWishlist();
+}
 function wishMatchesWatchFilter(item) {
+  if (watchQuery && !foldWatch(item.title).includes(watchQuery)) return false;
   if (watchGenrePick.length) {
     const genres = wishGenres(item);
     if (!watchGenrePick.some(genre => genres.includes(genre))) return false;
@@ -1890,6 +1926,8 @@ function openWishDetail(idx) {
       desc: w.desc || '',
       poster: w.photo || '',
       link: w.link || '',
+      year: w.year || '',
+      genre: w.genre || '',
       status: w.status || 'будем смотреть'
     };
     if (modal) modal.classList.add('movie-mode');
@@ -2071,10 +2109,13 @@ async function saveWish() {
   if (wishTab === 'подарки' && wishOwner === 'partner') return;
   const title = document.getElementById('wishTitle').value.trim();
   if (!title) return alert('Введи название');
-  const link = document.getElementById('wishLink').value.trim();
-  const desc = document.getElementById('wishDesc').value.trim();
+  let link = document.getElementById('wishLink').value.trim();
+  let desc = document.getElementById('wishDesc').value.trim();
   const fileInput = document.getElementById('wishPhoto');
   let photo = '';
+  let year = '';
+  let genre = '';
+  let savedTitle = title;
   if (fileInput && fileInput.files && fileInput.files[0]) {
     const file = fileInput.files[0];
     try {
@@ -2085,11 +2126,24 @@ async function saveWish() {
       return;
     }
   }
-  console.log('Saving wish with photo length:', photo.length);
+  if (wishTab === 'посмотреть') {
+    try {
+      const infoRes = await fetch('/api/movie-info?title=' + encodeURIComponent(title) + '&link=' + encodeURIComponent(link));
+      const info = await infoRes.json();
+      if (info && info.title) {
+        savedTitle = info.title;
+        year = info.year || '';
+        genre = info.genre || '';
+        if (!desc) desc = info.desc || '';
+        if (!link) link = info.link || '';
+        if (info.poster) photo = info.poster;
+      }
+    } catch (e) {}
+  }
   await fetch('/api/wish', {
     method: 'POST',
     headers: {'Content-Type':'application/json'},
-    body: JSON.stringify({user_id: userId, title, cat: wishTab, description: desc, link, photo})
+    body: JSON.stringify({user_id: userId, title: savedTitle, cat: wishTab, description: desc, link, photo, year, genre})
   });
   document.getElementById('wishTitle').value = '';
   document.getElementById('wishLink').value = '';
