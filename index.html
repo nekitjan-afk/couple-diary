@@ -116,6 +116,9 @@ html[data-theme="paper"] .cal-day .tooltip{background:#fff;color:#1c1420}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.62);z-index:2000;display:none;align-items:flex-end;justify-content:center;backdrop-filter:blur(14px);padding:16px}
 .modal.show{display:flex}
 .modal-content{background:rgba(18,14,22,.94);width:100%;max-width:440px;border-radius:28px;padding:18px;max-height:86vh;overflow-y:auto;border:1px solid var(--line);box-shadow:0 30px 80px rgba(0,0,0,.45)}
+#relDateModal{overflow:hidden;overscroll-behavior:none;touch-action:none}
+#relDateModal .modal-content{position:fixed;left:16px;right:16px;bottom:16px;width:auto;margin:0 auto;transform:none;touch-action:none}
+#relDateModal input,#relDateModal button,#relDateModal .close-modal{touch-action:manipulation}
 .modal-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
 .modal-title{font-family:var(--serif);font-size:26px;font-weight:560;letter-spacing:-.03em}
 .close-modal{width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.06);display:flex;align-items:center;justify-content:center;font-size:22px;cursor:pointer;line-height:1}
@@ -349,7 +352,7 @@ select[style*="2a2a2e"]{background:rgba(255,255,255,.04) !important;border:1px s
         <div class="eyebrow">быт</div>
         <h2>Дом</h2>
       </div>
-      <div class="add-fab" onclick="openHouseModal()">+</div>
+      <div class="add-fab" id="houseAdd" onclick="openHouseModal()" style="display:none">+</div>
     </div>
     <div class="segment">
       <div class="wish-tab active" id="houseTabBuy" onclick="setHouseKind('покупки')">Покупки</div>
@@ -782,6 +785,8 @@ function renderHouse() {
       subs.innerHTML = '';
     }
   }
+  const fab = document.getElementById('houseAdd');
+  if (fab) fab.style.display = houseKind === 'покупки' ? 'none' : '';
   const box = document.getElementById('houseList');
   if (!box) return;
   let list = homeItems.filter(item => item.kind === houseKind);
@@ -1362,6 +1367,30 @@ function checkMoodTime() {
   }
 }
 
+let relDateLocked = false;
+let relDateScrollY = 0;
+function lockRelDatePage() {
+  if (relDateLocked) return;
+  relDateLocked = true;
+  relDateScrollY = window.scrollY || 0;
+  document.body.style.position = 'fixed';
+  document.body.style.top = '-' + relDateScrollY + 'px';
+  document.body.style.left = '0';
+  document.body.style.right = '0';
+  document.body.style.width = '100%';
+  document.body.style.overflow = 'hidden';
+}
+function unlockRelDatePage() {
+  if (!relDateLocked) return;
+  relDateLocked = false;
+  document.body.style.position = '';
+  document.body.style.top = '';
+  document.body.style.left = '';
+  document.body.style.right = '';
+  document.body.style.width = '';
+  document.body.style.overflow = '';
+  window.scrollTo(0, relDateScrollY || 0);
+}
 function openRelDate() {
   let cur = '';
   try { cur = localStorage.getItem('relStart') || ''; } catch(e) {}
@@ -1371,11 +1400,13 @@ function openRelDate() {
   if (msg) msg.textContent = '';
   const modal = document.getElementById('relDateModal');
   if (modal) { modal.style.display = 'flex'; modal.classList.add('show'); }
+  lockRelDatePage();
 }
 function closeRelDate(event) {
   if (event && event.target.id !== 'relDateModal') return;
   const modal = document.getElementById('relDateModal');
   if (modal) { modal.classList.remove('show'); modal.style.display = 'none'; }
+  unlockRelDatePage();
 }
 function saveRelDate() {
   const value = document.getElementById('relDateInput').value;
@@ -1485,6 +1516,14 @@ async function init() {
     const el = document.getElementById(id);
     if (el) { el.classList.remove('show'); el.style.display = 'none'; }
   });
+  const relSheet = document.getElementById('relDateModal');
+  if (relSheet && !relSheet.dataset.held) {
+    relSheet.dataset.held = '1';
+    relSheet.addEventListener('touchmove', (event) => {
+      if (event.target.closest('input, button, .close-modal')) return;
+      event.preventDefault();
+    }, {passive: false});
+  }
   document.getElementById('myCode').textContent = userId ? String(userId).slice(-6).padStart(6,'0') : 'НЕТ ID';
   renderThemes();
   renderFooter();
@@ -1791,9 +1830,24 @@ async function fetchMoviePoster(title, type) {
   return null;
 }
 
+function movieKey(link) {
+  const match = String(link || '').match(/\/(movie|tv)\/(\d+)/);
+  return match ? match[1] + ':' + match[2] : '';
+}
+function sameMovie(item, movie) {
+  if (!item || item.cat !== 'посмотреть' || !movie) return false;
+  const left = movieKey(item.link);
+  const right = movieKey(movie.link);
+  if (left && right) return left === right;
+  if ((item.link || '') && (movie.link || '') && item.link === movie.link) return true;
+  if (!left && !right && !(item.link || '') && !(movie.link || '')) return foldWatch(item.title) === foldWatch(movie.title);
+  return false;
+}
+let movieSaveLock = false;
 async function saveMovie(movie, status) {
-  if (!movie || !movie.title) return false;
-  const existing = wishItems.find((item) => item.cat === 'посмотреть' && item.title === movie.title);
+  if (!movie || !movie.title || movieSaveLock) return false;
+  movieSaveLock = true;
+  const existing = wishItems.find((item) => sameMovie(item, movie));
   try {
     if (!existing) {
       const r = await fetch('/api/wish', {
@@ -1823,7 +1877,7 @@ async function saveMovie(movie, status) {
     const statusRes = await fetch('/api/wish/status', {
       method: 'POST',
       headers: {'Content-Type':'application/json'},
-      body: JSON.stringify({user_id: userId, title: movie.title, status})
+      body: JSON.stringify({user_id: userId, title: movie.title, status, link: movie.link || ''})
     });
     if (!statusRes.ok) throw new Error('status failed');
     movie.status = status;
@@ -1832,6 +1886,8 @@ async function saveMovie(movie, status) {
   } catch (e) {
     alert('Не удалось сохранить фильм');
     return false;
+  } finally {
+    movieSaveLock = false;
   }
 }
 
@@ -1885,20 +1941,45 @@ function renderWishlist() {
   }
 }
 
+function watchedWishes() {
+  return wishItems.filter(w => w.cat === 'посмотреть' && w.status === 'просмотрено' && (partner || String(w.user_id) === String(userId)) && wishMatchesWatchFilter(w));
+}
 function renderWatched() {
   const section = document.getElementById('watchedSection');
   const list = document.getElementById('watchedList');
   if (!section || !list) return;
-  const watched = wishItems.filter(w => w.cat === 'посмотреть' && w.status === 'просмотрено' && (partner || String(w.user_id) === String(userId)) && wishMatchesWatchFilter(w));
+  const watched = watchedWishes();
   if (!watched.length) { section.style.display = 'none'; return; }
   section.style.display = 'block';
-  list.innerHTML = `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${watched.map(w => `
-    <div class="wish-item" style="opacity:.6;margin:0">
+  list.innerHTML = `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${watched.map((w, i) => `
+    <div class="wish-item" onclick="openWatchedDetail(${i})" style="cursor:pointer;margin:0">
       ${wishMedia(w, true)}
-      <div style="font-weight:600;font-size:14px">${w.title}</div>
+      <div style="font-weight:600;font-size:14px">${esc(w.title)}</div>
       <div style="font-size:11px;color:#22c55e">✓ Просмотрено</div>
     </div>
   `).join('')}</div>`;
+}
+function openWatchedDetail(i) {
+  const w = watchedWishes()[i];
+  if (w) openMovieWish(w);
+}
+function openMovieWish(w) {
+  window.currentWish = w;
+  detailSaved = w;
+  detailMovie = {
+    title: w.title,
+    desc: w.desc || '',
+    poster: w.photo || '',
+    link: w.link || '',
+    year: w.year || '',
+    genre: w.genre || '',
+    status: w.status || 'будем смотреть'
+  };
+  const modal = document.getElementById('wishDetailModal');
+  if (modal) modal.classList.add('movie-mode');
+  applyMovieCard(document.getElementById('detailMovieCard'), detailMovie, detailMovie.status);
+  if (modal) { modal.style.display = 'flex'; modal.classList.add('show'); }
+  enrichDetailMovie(w);
 }
 
 function wishFromMovie(movie, saved) {
@@ -1920,20 +2001,7 @@ function openWishDetail(idx) {
   window.currentWish = w;
   const modal = document.getElementById('wishDetailModal');
   if (w.cat === 'посмотреть') {
-    detailSaved = w;
-    detailMovie = {
-      title: w.title,
-      desc: w.desc || '',
-      poster: w.photo || '',
-      link: w.link || '',
-      year: w.year || '',
-      genre: w.genre || '',
-      status: w.status || 'будем смотреть'
-    };
-    if (modal) modal.classList.add('movie-mode');
-    applyMovieCard(document.getElementById('detailMovieCard'), detailMovie, detailMovie.status);
-    if (modal) { modal.style.display = 'flex'; modal.classList.add('show'); }
-    enrichDetailMovie(w);
+    openMovieWish(w);
     return;
   }
   detailSaved = null;
@@ -2023,7 +2091,7 @@ async function deleteWish() {
   const response = await fetch('/api/wish/delete', {
     method: 'POST',
     headers: {'Content-Type':'application/json'},
-    body: JSON.stringify({user_id: userId, title: window.currentWish.title})
+    body: JSON.stringify({user_id: userId, title: window.currentWish.title, link: window.currentWish.link || ''})
   });
   if (!response.ok) return alert('Не удалось удалить');
   window.currentWish = null;

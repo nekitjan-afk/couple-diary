@@ -1,5 +1,6 @@
 import asyncpg
 import os
+import re
 from datetime import datetime
 
 DATABASE_URL = os.getenv("DATABASE_URL")
@@ -56,6 +57,13 @@ async def init_db():
             pass
         await conn.execute("ALTER TABLE wishlist ADD COLUMN IF NOT EXISTS year TEXT")
         await conn.execute("ALTER TABLE wishlist ADD COLUMN IF NOT EXISTS genre TEXT")
+        await conn.execute("ALTER TABLE wishlist ADD COLUMN IF NOT EXISTS movie_key TEXT")
+        await _collapse_watch_dupes(conn)
+        await conn.execute("""
+            CREATE UNIQUE INDEX IF NOT EXISTS wishlist_user_movie_key
+            ON wishlist (user_id, movie_key)
+            WHERE cat = 'посмотреть' AND movie_key <> ''
+        """)
         await conn.execute("""
             CREATE TABLE IF NOT EXISTS moods (
                 user_id BIGINT PRIMARY KEY,
@@ -253,16 +261,118 @@ async def add_reminder(event_title: str, event_date: str, remind_at: str, user_i
         """, event_title, event_date, remind_at, user_id, partner_id, target, text)
     return True
 
+def movie_identity(link):
+    match = re.search(r"/(movie|tv)/(\d+)", link or "")
+    if match:
+        return match.group(1) + ":" + match.group(2)
+    return ""
+
+
+def _norm_movie_title(title):
+    return " ".join((title or "").lower().replace("ё", "е").split())
+
+
+async def _collapse_watch_dupes(conn):
+    rows = await conn.fetch("""
+        SELECT id, user_id, title, COALESCE(link, '') AS link, COALESCE(status, '') AS status,
+               COALESCE(movie_key, '') AS movie_key
+        FROM wishlist WHERE cat = 'посмотреть'
+        ORDER BY id
+    """)
+    groups = {}
+    for row in rows:
+        ident = movie_identity(row["link"]) or row["movie_key"]
+        if ident:
+            bucket = ("id", row["user_id"], ident)
+        elif row["link"].strip():
+            bucket = ("link", row["user_id"], row["link"].strip())
+        else:
+            bucket = ("title", row["user_id"], _norm_movie_title(row["title"]))
+        groups.setdefault(bucket, []).append(row)
+    titled = {}
+    for bucket, group in groups.items():
+        if bucket[0] == "title":
+            continue
+        for row in group:
+            titled.setdefault((row["user_id"], _norm_movie_title(row["title"])), set()).add(bucket)
+    for bucket, group in list(groups.items()):
+        if bucket[0] != "title":
+            continue
+        identities = titled.get((bucket[1], bucket[2]), set())
+        if len(identities) == 1:
+            groups[next(iter(identities))].extend(group)
+            groups.pop(bucket)
+    for bucket, group in groups.items():
+        keep = max(group, key=lambda row: (
+            1 if row["status"] == "просмотрено" else 0,
+            1 if movie_identity(row["link"]) else 0,
+            row["id"],
+        ))
+        ident = movie_identity(keep["link"]) or (bucket[2] if bucket[0] == "id" else "")
+        if ident:
+            await conn.execute("UPDATE wishlist SET movie_key = $1 WHERE id = $2", ident, keep["id"])
+        extra = [row["id"] for row in group if row["id"] != keep["id"]]
+        if extra:
+            await conn.execute("DELETE FROM wishlist WHERE id = ANY($1::int[])", extra)
+
+
 async def add_wish(user_id: int, title: str, cat: str, description: str = "", link: str = "", photo: str = "", year: str = "", genre: str = ""):
     partner = await get_partner_info(user_id)
     partner_id = partner["user_id"] if partner else None
     year = (year or "").strip()[:4]
     genre = (genre or "").strip()[:80]
+    title = (title or "").strip()
+    link = (link or "").strip()
+    description = description or ""
+    photo = photo or ""
+    ident = movie_identity(link) if cat == "посмотреть" else ""
     async with pool.acquire() as conn:
+        if cat == "посмотреть" and ident:
+            await conn.execute("""
+                INSERT INTO wishlist (user_id, partner_id, title, cat, description, link, photo, created_at, year, genre, movie_key)
+                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+                ON CONFLICT (user_id, movie_key) WHERE cat = 'посмотреть' AND movie_key <> ''
+                DO UPDATE SET
+                    title = EXCLUDED.title,
+                    description = CASE WHEN EXCLUDED.description <> '' THEN EXCLUDED.description ELSE wishlist.description END,
+                    link = CASE WHEN EXCLUDED.link <> '' THEN EXCLUDED.link ELSE wishlist.link END,
+                    photo = CASE WHEN EXCLUDED.photo <> '' THEN EXCLUDED.photo ELSE wishlist.photo END,
+                    year = CASE WHEN EXCLUDED.year <> '' THEN EXCLUDED.year ELSE wishlist.year END,
+                    genre = CASE WHEN EXCLUDED.genre <> '' THEN EXCLUDED.genre ELSE wishlist.genre END
+            """, user_id, partner_id, title, cat, description, link, photo, datetime.now().isoformat(), year, genre, ident)
+            return True
+        if cat == "посмотреть" and link:
+            existing = await conn.fetchrow("""
+                SELECT id FROM wishlist
+                WHERE user_id = $1 AND cat = 'посмотреть' AND link = $2
+                ORDER BY id LIMIT 1
+            """, user_id, link)
+        elif cat == "посмотреть":
+            existing = await conn.fetchrow("""
+                SELECT id FROM wishlist
+                WHERE user_id = $1 AND cat = 'посмотреть'
+                  AND lower(replace(title, 'ё', 'е')) = lower(replace($2, 'ё', 'е'))
+                  AND COALESCE(link, '') = ''
+                ORDER BY id LIMIT 1
+            """, user_id, title)
+        else:
+            existing = None
+        if existing:
+            await conn.execute("""
+                UPDATE wishlist
+                SET title = $2,
+                    description = CASE WHEN $3 <> '' THEN $3 ELSE description END,
+                    link = CASE WHEN $4 <> '' THEN $4 ELSE link END,
+                    photo = CASE WHEN $5 <> '' THEN $5 ELSE photo END,
+                    year = CASE WHEN $6 <> '' THEN $6 ELSE year END,
+                    genre = CASE WHEN $7 <> '' THEN $7 ELSE genre END
+                WHERE id = $1
+            """, existing["id"], title, description, link, photo, year, genre)
+            return True
         await conn.execute("""
-            INSERT INTO wishlist (user_id, partner_id, title, cat, description, link, photo, created_at, year, genre)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-        """, user_id, partner_id, title, cat, description, link, photo, datetime.now().isoformat(), year, genre)
+            INSERT INTO wishlist (user_id, partner_id, title, cat, description, link, photo, created_at, year, genre, movie_key)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+        """, user_id, partner_id, title, cat, description, link, photo, datetime.now().isoformat(), year, genre, ident)
     return True
 
 async def get_wishes(user_id: int):
@@ -276,11 +386,26 @@ async def get_wishes(user_id: int):
         """, user_id)
         return [(r["user_id"], r["title"], r["cat"], r["description"], r["link"], r["photo"], r["status"], r["year"], r["genre"]) for r in rows]
 
-async def set_wish_status(user_id: int, title: str, status: str):
+async def set_wish_status(user_id: int, title: str, status: str, link: str = ""):
+    ident = movie_identity(link)
     async with pool.acquire() as conn:
+        if ident:
+            result = await conn.execute("""
+                UPDATE wishlist SET status = $1
+                WHERE user_id = $2 AND cat = 'посмотреть' AND movie_key = $3
+            """, status, int(user_id), ident)
+            if not result.endswith(" 0"):
+                return True
+        if (link or "").strip():
+            result = await conn.execute("""
+                UPDATE wishlist SET status = $1
+                WHERE user_id = $2 AND cat = 'посмотреть' AND link = $3
+            """, status, int(user_id), link.strip())
+            if not result.endswith(" 0"):
+                return True
         await conn.execute("""
             UPDATE wishlist SET status = $1 WHERE user_id = $2 AND title = $3
-        """, status, user_id, title)
+        """, status, int(user_id), title)
     return True
 
 async def set_wish_facts(user_id: int, title: str, year: str = "", genre: str = ""):
@@ -295,8 +420,21 @@ async def set_wish_facts(user_id: int, title: str, year: str = "", genre: str = 
         """, int(user_id), title, year, genre)
     return True
 
-async def delete_wish(user_id: int, title: str):
+async def delete_wish(user_id: int, title: str, link: str = ""):
+    ident = movie_identity(link)
     async with pool.acquire() as conn:
+        if ident:
+            result = await conn.execute("""
+                DELETE FROM wishlist WHERE user_id = $1 AND movie_key = $2
+            """, int(user_id), ident)
+            if not result.endswith(" 0"):
+                return True
+        if (link or "").strip():
+            result = await conn.execute("""
+                DELETE FROM wishlist WHERE user_id = $1 AND link = $2
+            """, int(user_id), link.strip())
+            if not result.endswith(" 0"):
+                return True
         await conn.execute("""
             DELETE FROM wishlist WHERE user_id = $1 AND title = $2
         """, int(user_id), title)
