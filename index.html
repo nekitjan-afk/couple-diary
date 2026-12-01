@@ -72,12 +72,13 @@ body::before{
 .sidebar-header{display:flex;align-items:center;gap:12px;margin-bottom:28px}
 .brand-mark{width:46px;height:46px;border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:22px;background:linear-gradient(145deg,var(--accent),var(--accent-2));box-shadow:0 10px 30px rgba(244,63,94,.35)}
 .sidebar-header b{display:block;font-family:var(--serif);font-size:26px;font-weight:560;line-height:1}
-.sidebar-header small{color:var(--muted);letter-spacing:.18em;text-transform:uppercase;font-size:11px}
+.sidebar-header small{color:var(--muted);letter-spacing:.02em;font-size:14px;font-weight:650}
+.menu-ico svg,.brand-mark svg{display:block}
 .overlay{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:999;display:none;backdrop-filter:blur(8px)}
 .overlay.show{display:block}
 .menu-item{display:flex;align-items:center;gap:12px;padding:12px;border-radius:18px;margin-bottom:6px;cursor:pointer;font-weight:600;font-size:16px}
 .menu-item:active{background:rgba(255,255,255,.06)}
-.menu-ico{width:36px;height:36px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.05);border:1px solid var(--line);color:var(--accent-soft)}
+.menu-ico{width:36px;height:36px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.05);border:1px solid var(--line);color:var(--text)}
 .sidebar-footer{margin-top:auto;padding-top:16px;border-top:1px solid var(--line);display:flex;align-items:center;gap:12px}
 .content{padding:8px 16px 28px}
 .section{display:none}
@@ -268,7 +269,6 @@ html[data-theme="paper"] button.wish-filter{background:#fff;color:#1c1420}
 .movie-card{background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.03));border:1px solid var(--line);border-radius:28px;padding:12px;margin-bottom:16px}
 .movie-poster{position:relative;height:210px;border-radius:22px;overflow:hidden;background:#1a1a22 center/cover no-repeat}
 .movie-poster img{width:100%;height:100%;object-fit:cover;display:none}
-.movie-badge{position:absolute;top:12px;left:12px;background:rgba(10,8,12,.72);color:#ffe4e6;border:1px solid rgba(251,113,133,.45);border-radius:999px;padding:6px 12px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
 .movie-body{padding:16px 6px 4px}
 .movie-title{font-family:var(--serif);font-size:34px;line-height:1.05;font-weight:560;letter-spacing:-.04em;word-break:break-word}
 .movie-meta{color:#a1a1aa;font-size:13px;margin-top:8px;min-height:1em}
@@ -292,6 +292,10 @@ html[data-theme="paper"] button.wish-filter{background:#fff;color:#1c1420}
 .wish-poster{display:block;width:100%;height:168px;margin-bottom:8px;border-radius:16px;background:#1a1a22 center/cover no-repeat}
 .wish-item img.wish-poster{width:100% !important;height:168px !important;max-width:none;max-height:none;object-fit:cover;display:block}
 #wishDetailPhoto{display:none;max-height:320px;margin:0 auto 12px}
+.event-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px;margin-bottom:8px;border-radius:18px;border:1px solid var(--line);background:rgba(255,255,255,.08);color:var(--text)}
+.event-title{flex:1;min-width:0;font-weight:700;color:var(--text);overflow-wrap:anywhere;cursor:pointer}
+button.event-trash{width:36px;height:36px;margin:0;padding:0;border-radius:12px;background:transparent;border:1px solid var(--line);box-shadow:none;color:var(--accent);font-size:22px;flex:none}
+html[data-theme="paper"] .event-row{background:#fff;color:#1c1420}
 .ask-actions{display:flex;gap:8px}
 .ask-actions button{flex:1;margin:0}
 .cal-jump-row{display:flex;align-items:center;gap:8px}
@@ -312,14 +316,14 @@ select[style*="2a2a2e"]{background:rgba(255,255,255,.04) !important;border:1px s
 <div class="overlay" id="overlay" onclick="closeMenu()"></div>
 <div class="sidebar" id="sidebar">
   <div class="sidebar-header">
-    <div class="brand-mark">♡</div>
-    <div><b>Couple</b><small>diary</small></div>
+    <div class="brand-mark" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7"><circle cx="9" cy="12" r="5.2"/><circle cx="15" cy="12" r="5.2"/></svg></div>
+    <div><b>Couple</b><small>Dairy</small></div>
   </div>
-  <div class="menu-item" onclick="show('home')"><span class="menu-ico">✶</span>Главная</div>
-  <div class="menu-item" onclick="show('house')"><span class="menu-ico">⌂</span>Дом</div>
-  <div class="menu-item" onclick="show('calendar')"><span class="menu-ico">▦</span>Календарь</div>
-  <div class="menu-item" onclick="show('dates')"><span class="menu-ico">♡</span>Свидания</div>
-  <div class="menu-item" onclick="show('wishlist')"><span class="menu-ico">★</span>Виш-лист</div>
+  <div class="menu-item" onclick="show('home')"><span class="menu-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 11.5 12 5l8 6.5V20a1 1 0 0 1-1 1h-5v-6H10v6H5a1 1 0 0 1-1-1v-8.5z"/></svg></span>Главная</div>
+  <div class="menu-item" onclick="show('house')"><span class="menu-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="5" cy="6" r="1" fill="currentColor"/><circle cx="5" cy="12" r="1" fill="currentColor"/><circle cx="5" cy="18" r="1" fill="currentColor"/></svg></span>Дом</div>
+  <div class="menu-item" onclick="show('calendar')"><span class="menu-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3.5v4M16 3.5v4M4 10h16"/></svg></span>Календарь</div>
+  <div class="menu-item" onclick="show('dates')"><span class="menu-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 19s-6.5-4.1-6.5-8.2A3.3 3.3 0 0 1 12 8.2a3.3 3.3 0 0 1 6.5 2.6C18.5 14.9 12 19 12 19z"/></svg></span>Свидания</div>
+  <div class="menu-item" onclick="show('wishlist')"><span class="menu-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="m12 3.6 2.1 4.4 4.8.7-3.5 3.4.8 4.9L12 14.8 7.8 17l.8-4.9L5.1 8.7l4.8-.7L12 3.6z"/></svg></span>Виш-лист</div>
   <div class="sidebar-footer" id="footer">Загрузка...</div>
 </div>
 <div class="header">
@@ -368,7 +372,7 @@ select[style*="2a2a2e"]{background:rgba(255,255,255,.04) !important;border:1px s
       <div class="cal-grid" id="calWeekdays"></div>
       <div class="cal-grid" id="calDays"></div>
     </div>
-    <button onclick="openEventsList()" style="background:#2a2a2e;">Список событий</button>
+    <button type="button" onclick="openEventsList()">Список событий</button>
   </div>
   <div id="dates" class="section">
     <div class="eyebrow">вечер</div>
@@ -417,7 +421,6 @@ select[style*="2a2a2e"]{background:rgba(255,255,255,.04) !important;border:1px s
     <div id="watchRandom" class="movie-card" style="display:none">
       <div class="movie-poster">
         <img data-field="poster" alt="">
-        <div class="movie-badge">✦ для двоих</div>
       </div>
       <div class="movie-body">
         <div data-field="title" class="movie-title">Нажми кнопку</div>
@@ -471,7 +474,6 @@ select[style*="2a2a2e"]{background:rgba(255,255,255,.04) !important;border:1px s
     <div id="detailMovieCard" class="movie-card">
       <div class="movie-poster">
         <img data-field="poster" alt="">
-        <div class="movie-badge">✦ для двоих</div>
       </div>
       <div class="movie-body">
         <div data-field="title" class="movie-title"></div>
@@ -523,6 +525,21 @@ select[style*="2a2a2e"]{background:rgba(255,255,255,.04) !important;border:1px s
     </div>
     <button type="button" onclick="applyWatchFilter()">Показать</button>
     <button type="button" class="ghost" onclick="resetWatchFilter()">Сбросить</button>
+  </div>
+</div>
+<div class="modal" id="relDateModal" onclick="closeRelDate(event)">
+  <div class="modal-content" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <div class="modal-title">Дата начала</div>
+      <div class="close-modal" onclick="closeRelDate()">×</div>
+    </div>
+    <p class="lede">С какого дня вы вместе. Формат подставится сам.</p>
+    <input type="date" id="relDateInput">
+    <div id="relDateMsg" class="lede"></div>
+    <div class="ask-actions">
+      <button type="button" class="ghost" onclick="closeRelDate()">Отмена</button>
+      <button type="button" onclick="saveRelDate()">Сохранить</button>
+    </div>
   </div>
 </div>
 <div class="modal" id="askModal" onclick="if (event.target.id === 'askModal') finishAsk(false)">
@@ -923,7 +940,7 @@ function openHouseModal() {
   const placePick = document.getElementById('housePlacePick');
   const place = document.getElementById('housePlace');
   const note = document.getElementById('houseNote');
-  const showPlace = houseKind !== 'рецепты';
+  const showPlace = houseKind === 'дела';
   placePick.style.display = showPlace ? '' : 'none';
   place.style.display = 'none';
   place.value = '';
@@ -956,7 +973,7 @@ async function saveHouseItem() {
         kind: houseKind,
         sub: houseKind === 'покупки' ? houseSub : '',
         title: title.slice(0, 80),
-        place: houseKind === 'рецепты' ? '' : housePlaceValue(),
+        place: houseKind === 'дела' ? housePlaceValue() : '',
         note: houseKind === 'покупки' ? '' : document.getElementById('houseNote').value.trim().slice(0, 200),
         who: houseWho
       })
@@ -1027,9 +1044,9 @@ function onDateClick(date) {
   if (events.length) {
     html = events.map((e, i) => {
       const safe = (e.title||'').replace(/'/g,"\\'");
-      return `<div style="background:#2a2a2e;border-radius:12px;padding:14px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center">
-        <div onclick="showEventDetailByDate('${date}',${i})" style="flex:1;font-weight:600">${e.title}</div>
-        <div onclick="doDelete('${date}','${safe}')" style="color:#ff3b30;font-size:22px;padding:6px 10px">🗑</div>
+      return `<div class="event-row">
+        <div class="event-title" onclick="showEventDetailByDate('${date}',${i})">${esc(e.title)}</div>
+        <button type="button" class="event-trash" onclick="doDelete('${date}','${safe}')">×</button>
       </div>`;
     }).join('');
   } else {
@@ -1037,7 +1054,7 @@ function onDateClick(date) {
   }
   const today = new Date(); today.setHours(0,0,0,0);
   if (new Date(date) >= today) {
-    html += `<button onclick="event.stopPropagation(); openPlanForDate('${date}')" style="margin-top:12px;background:#2a2a2e;">Добавить событие</button>`;
+    html += `<button type="button" onclick="event.stopPropagation(); openPlanForDate('${date}')">Добавить событие</button>`;
   }
   list.innerHTML = html;
   const modal = document.getElementById('eventsModal');
@@ -1321,19 +1338,28 @@ function checkMoodTime() {
 function openRelDate() {
   let cur = '';
   try { cur = localStorage.getItem('relStart') || ''; } catch(e) {}
-  let def = '01.01.2024';
-  if (cur && cur.includes('-')) {
-    const p = cur.split('-');
-    if (p.length === 3) def = p[2] + '.' + p[1] + '.' + p[0];
+  const input = document.getElementById('relDateInput');
+  const msg = document.getElementById('relDateMsg');
+  if (input) input.value = /^\d{4}-\d{2}-\d{2}$/.test(cur) ? cur : '';
+  if (msg) msg.textContent = '';
+  const modal = document.getElementById('relDateModal');
+  if (modal) { modal.style.display = 'flex'; modal.classList.add('show'); }
+}
+function closeRelDate(event) {
+  if (event && event.target.id !== 'relDateModal') return;
+  const modal = document.getElementById('relDateModal');
+  if (modal) { modal.classList.remove('show'); modal.style.display = 'none'; }
+}
+function saveRelDate() {
+  const value = document.getElementById('relDateInput').value;
+  const msg = document.getElementById('relDateMsg');
+  const year = Number(value.slice(0, 4));
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || year < 1900 || year > 2100) {
+    if (msg) msg.textContent = 'Выбери дату';
+    return;
   }
-  const inp = prompt('Дата начала (ДД.ММ.ГГГГ):', def);
-  if (!inp) return;
-  const parts = inp.trim().split('.');
-  if (parts.length !== 3) return alert('Формат: ДД.ММ.ГГГГ');
-  const d = parts[0].padStart(2,'0');
-  const m = parts[1].padStart(2,'0');
-  const y = parts[2];
-  try { localStorage.setItem('relStart', y + '-' + m + '-' + d); } catch(e) {}
+  try { localStorage.setItem('relStart', value); } catch(e) {}
+  closeRelDate();
   updateHome();
 }
 
@@ -1428,7 +1454,7 @@ function openNearestEvent() {
   }, 100);
 }
 async function init() {
-  ['planModal','remindModal','eventsModal','eventDetailModal','filtersModal','moodModal','wishModal','wishDetailModal','houseModal','watchFilterModal','askModal'].forEach(id => {
+  ['planModal','remindModal','eventsModal','eventDetailModal','filtersModal','moodModal','wishModal','wishDetailModal','houseModal','watchFilterModal','askModal','relDateModal'].forEach(id => {
     const el = document.getElementById(id);
     if (el) { el.classList.remove('show'); el.style.display = 'none'; }
   });
