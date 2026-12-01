@@ -384,7 +384,7 @@ async def api_set_mood(request):
 
 async def api_set_wish_status(request):
     data = await request.json()
-    await db.set_wish_status(data.get("user_id"), data.get("title"), data.get("status"))
+    await db.set_wish_status(data.get("user_id"), data.get("title"), data.get("status"), data.get("link") or "")
     return web.json_response({"ok": True})
 
 async def api_set_wish_facts(request):
@@ -394,7 +394,7 @@ async def api_set_wish_facts(request):
 
 async def api_delete_wish(request):
     data = await request.json()
-    await db.delete_wish(data.get("user_id"), data.get("title"))
+    await db.delete_wish(data.get("user_id"), data.get("title"), data.get("link") or "")
     return web.json_response({"ok": True})
 
 async def api_add_wish(request):
