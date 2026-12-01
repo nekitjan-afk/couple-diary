@@ -113,12 +113,10 @@ input:focus,textarea:focus,select:focus{border-color:#fb7185;box-shadow:0 0 0 3p
 html[data-theme="paper"] .cal-day .tooltip{background:#fff;color:#1c1420}
 #calTitle{cursor:pointer}
 .cal-day:hover .tooltip{display:block}
-.modal{position:fixed;inset:0;background:rgba(0,0,0,.62);z-index:2000;display:none;align-items:flex-end;justify-content:center;backdrop-filter:blur(14px);padding:16px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.62);z-index:2000;display:none;align-items:flex-end;justify-content:center;backdrop-filter:blur(14px);padding:16px;overflow:hidden;overscroll-behavior:none;touch-action:none}
 .modal.show{display:flex}
-.modal-content{background:rgba(18,14,22,.94);width:100%;max-width:440px;border-radius:28px;padding:18px;max-height:86vh;overflow-y:auto;border:1px solid var(--line);box-shadow:0 30px 80px rgba(0,0,0,.45)}
-#relDateModal{overflow:hidden;overscroll-behavior:none;touch-action:none}
-#relDateModal .modal-content{position:fixed;left:16px;right:16px;bottom:16px;width:auto;margin:0 auto;transform:none;touch-action:none}
-#relDateModal input,#relDateModal button,#relDateModal .close-modal{touch-action:manipulation}
+.modal-content{background:rgba(18,14,22,.94);width:auto;max-width:440px;border-radius:28px;padding:18px;max-height:86vh;overflow-y:auto;border:1px solid var(--line);box-shadow:0 30px 80px rgba(0,0,0,.45);position:fixed;left:16px;right:16px;bottom:16px;margin:0 auto;transform:none;touch-action:pan-y;overscroll-behavior:contain}
+.modal input,.modal button,.modal select,.modal textarea,.modal .close-modal{touch-action:manipulation}
 .modal-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
 .modal-title{font-family:var(--serif);font-size:26px;font-weight:560;letter-spacing:-.03em}
 .close-modal{width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.06);display:flex;align-items:center;justify-content:center;font-size:22px;cursor:pointer;line-height:1}
@@ -1367,29 +1365,44 @@ function checkMoodTime() {
   }
 }
 
-let relDateLocked = false;
-let relDateScrollY = 0;
-function lockRelDatePage() {
-  if (relDateLocked) return;
-  relDateLocked = true;
-  relDateScrollY = window.scrollY || 0;
+let sheetLocked = false;
+let sheetScrollY = 0;
+function lockSheetPage() {
+  if (sheetLocked) return;
+  sheetLocked = true;
+  sheetScrollY = window.scrollY || 0;
   document.body.style.position = 'fixed';
-  document.body.style.top = '-' + relDateScrollY + 'px';
+  document.body.style.top = '-' + sheetScrollY + 'px';
   document.body.style.left = '0';
   document.body.style.right = '0';
   document.body.style.width = '100%';
   document.body.style.overflow = 'hidden';
 }
-function unlockRelDatePage() {
-  if (!relDateLocked) return;
-  relDateLocked = false;
+function unlockSheetPage() {
+  if (!sheetLocked) return;
+  if (document.querySelector('.modal.show')) return;
+  sheetLocked = false;
   document.body.style.position = '';
   document.body.style.top = '';
   document.body.style.left = '';
   document.body.style.right = '';
   document.body.style.width = '';
   document.body.style.overflow = '';
-  window.scrollTo(0, relDateScrollY || 0);
+  window.scrollTo(0, sheetScrollY || 0);
+}
+function holdSheets() {
+  document.querySelectorAll('.modal').forEach(modal => {
+    if (modal.dataset.held) return;
+    modal.dataset.held = '1';
+    modal.addEventListener('touchmove', (event) => {
+      if (event.target.closest('.modal-content')) return;
+      event.preventDefault();
+    }, {passive: false});
+    new MutationObserver(() => {
+      if (modal.classList.contains('show')) lockSheetPage();
+      else unlockSheetPage();
+    }).observe(modal, {attributes: true, attributeFilter: ['class']});
+  });
 }
 function openRelDate() {
   let cur = '';
@@ -1400,13 +1413,11 @@ function openRelDate() {
   if (msg) msg.textContent = '';
   const modal = document.getElementById('relDateModal');
   if (modal) { modal.style.display = 'flex'; modal.classList.add('show'); }
-  lockRelDatePage();
 }
 function closeRelDate(event) {
   if (event && event.target.id !== 'relDateModal') return;
   const modal = document.getElementById('relDateModal');
   if (modal) { modal.classList.remove('show'); modal.style.display = 'none'; }
-  unlockRelDatePage();
 }
 function saveRelDate() {
   const value = document.getElementById('relDateInput').value;
@@ -1516,14 +1527,7 @@ async function init() {
     const el = document.getElementById(id);
     if (el) { el.classList.remove('show'); el.style.display = 'none'; }
   });
-  const relSheet = document.getElementById('relDateModal');
-  if (relSheet && !relSheet.dataset.held) {
-    relSheet.dataset.held = '1';
-    relSheet.addEventListener('touchmove', (event) => {
-      if (event.target.closest('input, button, .close-modal')) return;
-      event.preventDefault();
-    }, {passive: false});
-  }
+  holdSheets();
   document.getElementById('myCode').textContent = userId ? String(userId).slice(-6).padStart(6,'0') : 'НЕТ ID';
   renderThemes();
   renderFooter();
