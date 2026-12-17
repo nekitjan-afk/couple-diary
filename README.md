@@ -50,6 +50,53 @@ python bot.py
 
 После получения публичного HTTPS-адреса впиши его в `WEBAPP_URL` в файле `.env`.
 
+## Приложение Android и iPhone
+
+Оболочка Capacitor открывает тот же адрес, который бот уже раздаёт. Бот не копируется во второе приложение. Публичного адреса в репозитории нет: на Railway он задан переменной `WEBAPP_URL`. В оболочку кладётся тот же адрес.
+
+Нужен Node.js 22 или новее.
+
+```bash
+cp native.url.example native.url
+```
+
+Открой `native.url` и оставь одну строку без кавычек: тот самый `https://…`, что стоит в `WEBAPP_URL`. Затем:
+
+```bash
+npm install
+npx cap sync
+```
+
+`npx cap sync` записывает адрес в проекты Android и iPhone. Если адрес изменился, команду нужно выполнить снова. Пока файла `native.url` нет, оболочка показывает короткую страницу с этой же подсказкой.
+
+### Android: apk и aab
+
+Открой папку `android` в Android Studio.
+
+- APK: Build → Build Bundle(s) / APK(s) → Build APK(s)
+- AAB: Build → Build Bundle(s) / APK(s) → Build Bundle(s)
+
+Если Android SDK уже установлен, отладочный apk собирается так:
+
+```bash
+cd android
+./gradlew assembleDebug
+```
+
+Файл будет в `android/app/build/outputs/apk/debug/app-debug.apk`. Релизный пакет: `./gradlew bundleRelease` (подпись настраивается в Android Studio). Аккаунт Google Play здесь не создаётся, сборка в магазин не отправляется.
+
+### iPhone: ipa
+
+ipa собирается только на Mac в Xcode. На Linux этого архива нет.
+
+```bash
+open ios/App/App.xcodeproj
+```
+
+Xcode подключает локальный пакет `ios/App/CapApp-SPM`. Дальше выбери свою команду подписи и Product → Archive. ipa забирается из Organizer. Аккаунт Apple Developer здесь не создаётся, в App Store ничего не отправляется.
+
+Страница внутри оболочки — та же, что открывает кнопка бота. Человека она по-прежнему узнаёт по Telegram, отдельного входа в оболочке нет.
+
 ## Что дальше
 - Доделать систему связки пар (сейчас упрощённо)
 - Реализовать загрузку фото в воспоминания
@@ -59,4 +106,5 @@ python bot.py
 ## Структура
 - `bot.py` — бот + веб-сервер
 - `database.py` — база данных (SQLite)
-- `webapp/index.html` — интерфейс Mini App
+- `index.html` — интерфейс Mini App, его отдаёт бот
+- `android/`, `ios/`, `www/` — оболочка Android и iPhone. Она открывает адрес из `native.url`
